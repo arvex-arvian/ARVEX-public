@@ -1,0 +1,63 @@
+# Flaky-test hunt on the public GitHub copy (Gitea #2484). The whole test suite runs again every 3 hours,
+# split into shards on Ubuntu and Windows, so a test that fails only sometimes shows up here before it
+# turns a Gitea PR red. Read-only, no secrets, nothing writes back.
+# Size dial: repository variable GH_SHARDS (default 3). Jobs a day = 8 runs x 2 systems x GH_SHARDS
+# (3 = 48 a day). It is doubled one step a week only while GitHub shows no warnings: 3, 6, 12, 24.
+name: Flaky hunt
+
+on:
+  schedule:
+    - cron: "25 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flaky-hunt
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.s.outputs.shards }}
+      count: ${{ steps.s.outputs.count }}
+    steps:
+      - id: s
+        env:
+          N: ${{ vars.GH_SHARDS || '3' }}
+        run: |
+          n=$(( N > 0 && N <= 24 ? N : 3 ))
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          echo "shards=$(seq -s, 0 $((n-1)) | sed 's/^/[/;s/$/]/')" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: python -m pip install --require-hashes -r requirements-dev.lock
+      - name: Tests (shard ${{ matrix.shard }} of ${{ needs.plan.outputs.count }})
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: |
+          files=$(ls tests/test_*.py | sort | awk -v n="$COUNT" -v i="$SHARD" '(NR - 1) % n == i')
+          python -m pytest -q -p no:cacheprovider $files
