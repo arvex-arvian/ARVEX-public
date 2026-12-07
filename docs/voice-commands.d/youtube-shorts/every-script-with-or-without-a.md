@@ -1,0 +1,1 @@
+| (every script, with or without a style) | Checked against the channel rules: only our own characters (Revo, Nova, Byte or you), no real accounts named, no money or get-rich promises. One fix pass, then "It still breaks the channel rules: ..." is spoken and noted in the file, and "review the Short" won't approve it |

@@ -1,0 +1,1 @@
+| "keep the laptop warm" / "start keeping the laptops warm" | Back on. With `ARVEX_RC_KEEPWARM=off` in `.env`: "Keep-warm is switched off in the .env file on this PC, so I can't turn it on by voice." |

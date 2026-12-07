@@ -1,0 +1,12 @@
+# Copy to data/youtube/<channel>/channel.toml (slug: a-z, 0-9, dashes, max 40).
+name = "AI assistant tips"
+niche = "Practical tips for using AI assistants"
+tone = "Calm, dry and British. One practical tip per Short, shown on a real screen. Plain words, short sentences, no hype or slang. Talks to one viewer as 'you'. Never claims to be a person or to have tried something itself."
+hook = "Open with the viewer's problem or the result, in eight words or fewer and under three seconds, as a question or a plain statement. A new hook every Short."
+end_line = "That's the tip. Follow for the next one."
+length_seconds = [30, 50]
+posts_per_week = 4              # 3 to 5, enforced on load
+publish_time = "18:00"
+voice = "default"               # ARVEX's stock voice
+token_key = "youtube-ai-tips"   # Credential Manager entry, no token file
+review_second_channel = 2027-01-27

@@ -1,0 +1,1 @@
+| "use local first", "turn on local first"; "stop using local first", "turn off local first" | Local first (#47): easy questions stay on this PC, harder ones go to Claude. Saved in `.env`, so it stays after a restart, and ARVEX says what it did. Needs a local brain ([LOCAL_BRAIN.md](LOCAL_BRAIN.md)); without one ARVEX says so and changes nothing. No call to Claude |

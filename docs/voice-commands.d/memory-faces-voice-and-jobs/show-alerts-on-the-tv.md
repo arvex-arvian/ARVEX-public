@@ -1,0 +1,1 @@
+| "show alerts on the TV" / "stop showing alerts on the TV" | Every alert also shows as a card on the TV (the face or a side screen on the TV's screen): "Alerts on the TV." / "No more alerts on the TV." / "They're already on." / "They're already off." For this session; on by default. Telegram, push and ntfy are sent as before |

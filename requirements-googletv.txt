@@ -1,0 +1,4 @@
+# Optional package for the Hisense through a Google TV Streamer (#1015): `pip install --require-hashes -r requirements-googletv.lock`
+# (docs/TV.md). Not a core dep: the main pytest run and ARVEX itself start fine without it, and only
+# ARVEX_TV_KIND=googletv imports it. androidtvremote2 is Apache-2.0, the one Home Assistant uses.
+androidtvremote2>=0.2,<1

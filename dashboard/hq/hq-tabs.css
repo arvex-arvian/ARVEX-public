@@ -1,0 +1,64 @@
+/* THE OFFICE OVER TIME: one shared time range (hq-range.js, #1233) */
+.hr-ranges,.hr-custom{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.hr-custom label{font-size:11px;color:var(--dim);display:flex;gap:6px;align-items:center}
+.hr-custom input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);border-radius:8px;color:var(--ink);padding:6px 8px;font:inherit;font-size:12px;color-scheme:dark}
+.hr-card{background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.hr-card>b{font-size:13px}.hr-how{font-size:11px;color:var(--dim);margin:3px 0 8px;line-height:1.4}
+.hr-plain{font-size:13px;line-height:1.5;margin:4px 0 10px}
+.hr-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-bottom:4px}.hr-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}.hr-legend em{color:var(--dim);font-style:normal}
+.hr-svg{width:100%;height:auto;display:block;touch-action:pan-y;user-select:none;cursor:crosshair}
+.hr-svg text{fill:var(--dim);font-size:10px}.hr-svg .hr-rel-l{fill:#b79cff;font-weight:700}
+.hr-grid{stroke:rgba(255,255,255,.08)}.hr-base{stroke:rgba(255,255,255,.3)}.hr-rel{stroke:#b79cff;stroke-dasharray:3 3}
+.hr-pause{fill:rgba(255,255,255,.06)}.hr-xhair{stroke:rgba(255,255,255,.5)}
+/* USAGE (#1168): the light, the ration against the line, the day-job share and both pools */
+#v-usage{--us-g:#4ade80;--us-a:#ffd27a;--us-r:#ff5a6a;--us-n:#8d8bb8;--us-track:rgba(255,255,255,.14)}
+.us-light{display:flex;align-items:center;gap:16px;border-left:6px solid var(--us-n);margin-bottom:12px}
+.us-light b{display:block;font-size:18px;letter-spacing:.06em}.us-light span{font-size:13px;color:var(--dim);line-height:1.4}
+.us-dot{flex:none;width:34px;height:34px;border-radius:50%;background:var(--us-n)}
+.us-green{border-left-color:var(--us-g)}.us-green .us-dot{background:var(--us-g)}.us-green b{color:var(--us-g)}
+.us-amber{border-left-color:var(--us-a)}.us-amber .us-dot{background:var(--us-a)}.us-amber b{color:var(--us-a)}
+.us-red{border-left-color:var(--us-r)}.us-red .us-dot{background:var(--us-r)}.us-red b{color:var(--us-r)}
+.us-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin:8px 0 12px}
+.us-pair b{display:block;font-size:24px;font-variant-numeric:tabular-nums}.us-pair span{font-size:10px;color:var(--dim);letter-spacing:.06em}
+.us-big{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;margin:6px 0 8px}.us-big small{font-size:13px;font-weight:600;color:var(--dim)}
+.us-big.us-none{font-size:20px;color:var(--dim)}
+.us-bar{position:relative;height:10px;border-radius:5px;background:var(--us-track);margin:6px 0 10px}
+.us-bar i{display:block;height:100%;border-radius:5px;background:#7cc4ff}
+.us-bar u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:#f6dcc4;text-decoration:none}
+.us-line{font-size:12px;color:var(--dim);line-height:1.5}.us-line b{color:var(--ink)}
+@media(prefers-color-scheme:light){
+ #v-usage{--ink:#1d1a33;--dim:#55527a;--us-g:#15803d;--us-a:#b45309;--us-r:#b91c1c;--us-n:#6b6890;--us-track:rgba(29,26,51,.15);background:#f4f1ff;color:var(--ink)}
+ #v-usage .card{background:#fff;box-shadow:0 1px 3px rgba(29,26,51,.15)}
+ #v-usage .us-bar i{background:#2563eb}#v-usage .us-bar u{background:#1d1a33}
+}
+.hr-brush{fill:#7cc4ff;fill-opacity:.18;stroke:#7cc4ff}.hr-window{fill:#7cc4ff;fill-opacity:.14;stroke:#7cc4ff;stroke-width:1.5}
+.hr-tip{position:fixed;z-index:200;display:none;pointer-events:none;white-space:pre;background:rgba(10,10,30,.95);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:7px 9px;font:11px/1.45 ui-monospace,monospace;color:var(--ink)}
+.hr-table summary{cursor:pointer;font-size:12px;color:var(--dim);margin:6px 0}.hr-table table{width:100%;border-collapse:collapse;font-size:11px}.hr-table th,.hr-table td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08);text-align:right}.hr-table th:first-child,.hr-table td:first-child{text-align:left}
+/* Light theme (#1233): LIVE's theme button puts .hq-light on body; dark stays the default */
+body.hq-light{color-scheme:light;--bg1:#f4f1ff;--bg2:#d9d4f2;--ink:#1d1a33;--dim:#55527a;--panel:rgba(255,255,255,.94)}
+body.hq-light .card,body.hq-light .kp div,body.hq-light #sum .c,body.hq-light .hr-card{background:#fff;box-shadow:0 1px 3px rgba(29,26,51,.15)}
+body.hq-light .wban{background:#fff;border-color:rgba(29,26,51,.15)}body.hq-light .row{border-top-color:rgba(29,26,51,.12)}
+body.hq-light #tabs{background:rgba(29,26,51,.08)}body.hq-light .chipb:not(.on){border-color:rgba(29,26,51,.3)}
+body.hq-light .hr-custom input{background:#fff;border-color:rgba(29,26,51,.25);color-scheme:light}
+body.hq-light #q-s{background:#fff!important;border-color:rgba(29,26,51,.25)!important} /* its look is set inline */
+/* JOBS tab (#1336) */
+.jb-at{font-size:11px;color:var(--dim);margin-top:6px;min-height:14px}
+#jb-list .wban{position:sticky;top:0;z-index:2}
+.jb-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}#jb-log{margin-top:14px}
+.jb-head,.jb-row{display:grid;grid-template-columns:82px minmax(0,1fr) minmax(0,.8fr) 66px 118px;gap:8px;align-items:center}
+.jb-head{font:800 9px/1 inherit;letter-spacing:.1em;color:var(--dim);padding:0 10px 6px}
+.jb-row{width:100%;border:0;background:rgba(255,255,255,.06);border-radius:9px;padding:9px 10px;margin-bottom:6px;color:var(--ink);font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer}
+.jb-row:hover{background:rgba(255,255,255,.1)}.jb-row.on{background:rgba(246,220,196,.16);box-shadow:inset 3px 0 0 #f6dcc4}.jb-row:focus-visible{outline:2px solid #f6dcc4;outline-offset:1px}
+.jb-row span{min-width:0;overflow-wrap:anywhere}.jb-row small{display:block;color:var(--dim);font-size:10px}.jb-row .pill{justify-self:end}
+#jb-lines{margin:8px 0 0;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 ui-monospace,monospace;color:#cfeeff;background:rgba(10,16,24,.7);border-radius:8px;padding:10px}
+.jb-lbar{display:flex;align-items:center;gap:8px;margin-bottom:4px}.jb-lbar h5{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.jb-x{flex:none;min-width:44px;min-height:36px;padding:6px 12px;border:1px solid rgba(255,255,255,.25);border-radius:8px;background:rgba(255,255,255,.08);color:var(--ink);font:inherit;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer;touch-action:manipulation}
+.jb-x:hover{background:rgba(255,255,255,.14)}.jb-x:focus-visible{outline:2px solid #f6dcc4;outline-offset:1px}
+/* Full screen (#1367): inside the phone's safe area, the lines take the rest of the height. .view is its own stacking
+   layer (z-index 4, under #tabs' 5), so the panel's z-index only counts inside it: #v-jobs is lifted above the tabs. */
+#v-jobs.jb-on{z-index:6}
+#jb-log.jb-full{position:fixed;inset:0;z-index:300;margin:0;border-radius:0;display:flex;flex-direction:column;background:#0a1018;
+ padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#jb-log.jb-full #jb-lines{flex:1;min-height:0;max-height:none;overscroll-behavior:contain}
+@media(min-width:1000px){.jb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}#jb-log{position:sticky;top:8px}}
+@media(max-width:640px){.jb-head{display:none}.jb-row{grid-template-columns:minmax(0,1fr) auto}.jb-row .pill{grid-column:1/-1;justify-self:start}}

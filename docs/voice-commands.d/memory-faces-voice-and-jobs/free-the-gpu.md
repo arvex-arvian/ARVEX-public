@@ -1,0 +1,1 @@
+| "free the GPU", "unload the local brain"; "load the local brain" | Lets the local brain (Ollama) give back its memory now, or loads it ready for the next question. It loads again by itself when needed. LM Studio and llama.cpp manage their own models |

@@ -1,0 +1,58 @@
+/* GALLERY tab (#2013): a white room of photos in CSS 3D, in HQ's dark chrome. Names prefixed gal-.
+   Look-and-feel tokens are this block; the room's sizes and speeds are GAL in hq-gallery-base.js (1 m = 100px). */
+#v-gallery{--deep:#020713;--cy:#7fe4ff;--gold:#ffe1a0;
+ --gal-wall:#ece9e2;--gal-wall-lit:#f7f5f0;--gal-ceil:#d9d6cf;--gal-floor:#3a332d;--gal-trim:rgba(127,228,255,.55);
+ --gal-ghost:rgba(60,60,70,.25);--gal-frame:#1c1c22;--gal-mat:#fbfaf7;
+ --gal-shadow:0 18px 30px rgba(0,0,0,.28);--gal-spot:radial-gradient(ellipse 60% 50% at 50% 0,rgba(255,250,235,.55),transparent 70%);
+ --gal-plaque:#fbfaf7;--gal-plaque-ink:#24242c;--gal-plaque-line:#d6d1c7;--gal-plaque-w:34px;--gal-plaque-gap:14px;
+ --gal-fade:300ms;--gal-hang:300ms;--gal-hang-ease:cubic-bezier(.2,.8,.2,1);--gal-hint-dim:.4;
+ position:fixed;inset:0;display:none;z-index:4;overflow:hidden;background:var(--deep);color:var(--cy);font-family:"Segoe UI",system-ui,sans-serif}
+#gal-stage{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#gal-stage:active{cursor:grabbing}
+#v-gallery.gal-in #gal-stage{animation:gal-fade var(--gal-fade) ease-out}
+@keyframes gal-fade{from{opacity:0}}
+#gal-cam{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;will-change:transform}
+#gal-cam>div{position:absolute;left:0;top:0}
+/* walls: a soft fake light, brightest at the top middle, and HQ's cyan line along the skirting */
+.gal-wall{background:radial-gradient(ellipse 70% 80% at 50% 0,var(--gal-wall-lit),transparent 75%),var(--gal-wall);box-shadow:inset 0 -2px 0 var(--gal-trim)}
+.gal-floor{background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 40px),var(--gal-floor)}
+.gal-ceil{background:var(--gal-ceil)}
+/* one hung picture: a zero-size point on the wall; the frame, its spot of light and the plaque sit round it */
+.gal-hang{width:0;height:0}
+.gal-pic{position:absolute;box-sizing:border-box;border-style:solid;border-color:var(--gal-frame);background:var(--gal-mat);
+ box-shadow:var(--gal-shadow),inset 0 0 0 1px rgba(0,0,0,.14)}
+.gal-spot{position:absolute;background:var(--gal-spot);pointer-events:none}
+.gal-photo{display:block;width:100%;height:100%}
+.gal-hang.ghost .gal-pic{border:1px solid var(--gal-ghost)!important;background:none;box-shadow:none}
+.gal-hang.ghost .gal-spot{display:none}
+.gal-hang.load .gal-pic{background:#e4e0d8;border-color:#cfcac0;overflow:hidden;box-shadow:none}
+.gal-sheen{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);animation:gal-sheen 1.2s linear infinite}
+@keyframes gal-sheen{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
+.gal-hang.hung .gal-pic{animation:gal-hang var(--gal-hang) var(--gal-hang-ease) both}
+@keyframes gal-hang{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.gal-hang.bad .gal-pic{background:#e4e0d8;display:flex;align-items:center;justify-content:center;color:#6b6860;font:600 7px/1.2 "Plus Jakarta Sans",system-ui,sans-serif}
+.gal-hang.bad .gal-pic::after{content:"can't open this file"}
+/* the plaque: 34 x 9 cm, drawn four times larger and scaled down so its text stays sharp up close */
+.gal-plaque{position:absolute;left:0;width:calc(4*var(--gal-plaque-w));height:36px;margin-top:var(--gal-plaque-gap);box-sizing:border-box;
+ transform:translateX(-50%) scale(.25);transform-origin:50% 0;padding:0 8px;background:var(--gal-plaque);border:4px solid var(--gal-plaque-line);
+ color:var(--gal-plaque-ink);font:600 15px/28px "Plus Jakarta Sans",system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* HQ's chrome round the room: the HUD, the empty panel, the buttons and the hint */
+#gal-hud{position:absolute;left:16px;top:68px;font:10px/1.8 Consolas,monospace;letter-spacing:1px;opacity:.75;z-index:6;pointer-events:none}
+#gal-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-60%);z-index:7;width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:22px 24px 70px;border-radius:6px;
+ text-align:center;color:#cfeeff;font-size:14px;line-height:1.5;background:linear-gradient(160deg,rgba(170,225,255,.22),rgba(60,140,220,.12) 40%,rgba(6,24,58,.93));
+ border:1px solid rgba(190,235,255,.55);box-shadow:inset 0 0 60px rgba(120,200,255,.14),0 0 50px rgba(60,150,255,.4);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#gal-empty p{margin:0}
+#v-gallery:not([data-state="empty"]) #gal-empty{display:none}
+#gal-ctl{position:absolute;z-index:8;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;right:16px;bottom:max(14px,env(safe-area-inset-bottom,0px))}
+#v-gallery[data-state="empty"] #gal-ctl{right:auto;bottom:auto;left:50%;top:50%;transform:translate(-50%,0)}
+#gal-ctl button{background:rgba(8,35,65,.75);color:var(--cy);border:1px solid rgba(127,228,255,.4);border-radius:6px;padding:8px 16px;font:12px Consolas,monospace;cursor:pointer}
+#gal-ctl button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#gal-ctl button[hidden]{display:none}
+#gal-hint{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:7;padding:6px 12px;border-radius:14px;
+ background:rgba(8,35,65,.75);border:1px solid rgba(127,228,255,.4);font:11px Consolas,monospace;white-space:nowrap;pointer-events:none;transition:opacity .2s}
+#gal-hint.dim{opacity:var(--gal-hint-dim)}
+#v-gallery[data-state="empty"] #gal-hint{display:none}
+@media (max-width:700px){#gal-hint{bottom:64px}}
+@media (prefers-reduced-motion:reduce){
+ #v-gallery.gal-in #gal-stage{animation:none}.gal-sheen{animation:none;display:none}
+ .gal-hang.hung .gal-pic{animation-name:gal-show}@keyframes gal-show{from{opacity:0}to{opacity:1}}}

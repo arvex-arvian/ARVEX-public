@@ -1,0 +1,4 @@
+# Mishears to fix every time, one per line as `heard => meant`. Copy to data\fixups.txt, or say
+# "when I say acex I mean ARVEX".
+acex => ARVEX
+ar vian => Arvian

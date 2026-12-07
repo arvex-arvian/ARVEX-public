@@ -1,0 +1,6 @@
+party-mode
+wake-scene
+sleep-scene
+lights-off
+what-scenes-do-you-have
+find-the-lights

@@ -1,0 +1,1 @@
+| "stop checking Legiit" / "start checking Legiit" | Leaves one platform out of the daily check, or puts it back, kept across restarts. A platform left out of `ARVEX_PLATFORM_CHECKS` can't be turned on by voice. "Skip the platform check today" skips the whole check for today |

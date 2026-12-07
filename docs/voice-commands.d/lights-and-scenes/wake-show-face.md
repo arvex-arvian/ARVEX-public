@@ -1,0 +1,2 @@
+| "show your face here", "open your face on this laptop" | With the wake show on both laptops, the laptop without the face (it waits for the other laptop's ARVEX, up to `ARVEX_SHOW_PEER_WAIT`) opens its face at once and keeps it for this run: "Opening my face here." Where the face already is: "My face is already here." |
+| "where is your face?", "which laptop has your face?" | Says which laptop has the face and why, in one sentence, for example "My face is on DILSHAN, because the wake show's route ends there." |

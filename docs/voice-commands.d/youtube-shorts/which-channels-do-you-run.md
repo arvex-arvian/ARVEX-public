@@ -1,0 +1,1 @@
+| "which channels do you run?", "when does Nova post?", "what time does Byte post?" | The three channels and their posting times (Nova 11 am, Byte midday, Melbourne time; Revo is the A/B test, alternating slot A at 11 am and slot B at 6 pm). They are the saved slots, so a moved slot is read out as moved. No call to Claude. Nothing is posted on a timer |

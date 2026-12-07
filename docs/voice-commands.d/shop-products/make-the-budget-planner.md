@@ -1,0 +1,1 @@
+| "make the budget planner", "build the AI assistant guide" | Says "Making the budget planner now." at once, builds it in the background and tells you when it is ready or which check failed. The guide also gets a PDF if Microsoft Edge is on the PC |

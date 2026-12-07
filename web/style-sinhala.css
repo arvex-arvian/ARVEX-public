@@ -1,0 +1,11 @@
+/* Sinhala on the face (#75). web/script-lang.js puts lang="si" on a subtitle line or the caption whose text has
+   Sinhala. Wide letter-spacing and uppercase split its vowel signs and conjuncts, and marks above and below the
+   line need more room. The glyphs come from "Nirmala UI" in --font (web/style.css), which ships with Windows.
+   Loaded last, and as specific as the rules it overrides (.caption.go), so English lines keep their look. */
+.line:lang(si),
+.caption:lang(si),
+.caption.go:lang(si) {
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.6;
+}

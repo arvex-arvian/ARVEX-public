@@ -1,0 +1,61 @@
+ARVEX
+Copyright (c) 2026 Dilshan Dananjaya. All rights reserved (see LICENSE and COPYRIGHT.md).
+
+ARVEX uses third-party software. None of it is copied into this repository: each package is installed from PyPI with
+`pip install -r requirements.txt` (pinned in requirements.lock) under its own licence, which stays with that package.
+This file lists the ones whose licences ask for more than keeping their copyright notice. It was made from the
+security audit's licence report of 26 Nov 2026 (dilshans-requests/security/2026-11-26-security-audit.md, #2051).
+
+
+Licences with conditions (copyleft)
+-----------------------------------
+
+phonemizer 3.4.0 - GNU General Public License v3 or later (GPLv3+)
+    Not used by ARVEX's own code. It comes in with the backup voice (kokoro-onnx). ARVEX runs it on Dilshan's own PCs
+    and does not ship it. Shipping or selling a build that includes it would bring GPLv3 duties (offer the
+    source of the whole combined program). Whether to keep it or swap the backup voice's phonemiser before any
+    release is still open: #2049, waiting on Dilshan.
+
+edge-tts 7.3.1 - GNU Lesser General Public License v3 (LGPLv3)
+    ARVEX's main voice. Used as a separate, unchanged package. A frozen .exe would have to let the user swap in
+    another version of it. edge-tts calls Microsoft's Edge "Read aloud" service, which is not licensed for a
+    commercial product (26 Oct audit).
+
+ffmpeg, as shipped by imageio-ffmpeg 0.7.0 (the package itself is BSD-2-Clause)
+    The ffmpeg program it downloads is a GPL build. ARVEX runs it as a separate program to change the voice
+    presets (arvex/voices.py). Don't bundle it into a paid build without checking that build's licence.
+
+Unidecode (GPL-2.0+), in requirements-own-voice.txt only
+    Only for the optional own-voice engine, not installed by default (26 Oct audit). The audit's own-voice licence
+    scan (#2055) confirms it as GPLv2+. eng-to-ipa, in the same file, names no licence.
+
+certifi, py-vapid, pywebpush, tqdm - Mozilla Public License 2.0 (MPL-2.0; tqdm also MIT)
+    Used as unchanged packages. Changes to their own files would have to be shared under MPL-2.0.
+
+
+Licences not given in the package's metadata, checked by hand (#2049, #1915, 27 Nov 2026)
+------------------------------------------------------------------------------------------
+
+clr_loader 0.3.1 - MIT (the LICENSE file in its wheel). Comes in with pythonnet (pywebview) on Windows.
+kokoro-onnx 0.6.1 - MIT (the LICENSE file in its wheel). The backup voice.
+espeakng-loader 0.2.4 - its wheel holds no licence file for the Python loader, and it bundles espeak-ng.dll and
+    espeak-ng-data from eSpeak NG, which is GPL v3 or later. It comes in with kokoro-onnx, next to phonemizer
+    (GPLv3+, above), so the same rule applies: fine on Dilshan's own PCs, a decision before anything is sold or
+    shipped with the backup voice.
+
+
+Model files and data
+--------------------
+
+Kokoro voice weights (used by kokoro-onnx, the backup voice): Apache-2.0.
+faster-whisper speech-to-text models, downloaded from Hugging Face on first use: each under its own model licence.
+tzdata: Apache-2.0, data only.
+
+
+Everything else
+---------------
+
+The other runtime packages are under permissive licences (MIT, BSD, Apache-2.0, PSF-2.0, ISC, Zlib, CC0), which ask
+only that their copyright and licence notices are kept with copies of the package. pip installs them with those
+notices. The full list with versions is in requirements.lock; `python scripts/security_audit.py` and the audit's
+licence step show each one's licence.

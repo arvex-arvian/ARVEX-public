@@ -1,0 +1,7 @@
+yes
+no-make-it-four-people
+no
+no-use-0-7-9-1
+read-me-the-call-script-again
+show-the-call-card
+must-not-trigger-the-call-script

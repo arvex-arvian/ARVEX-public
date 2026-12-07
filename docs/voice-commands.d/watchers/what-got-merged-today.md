@@ -1,0 +1,1 @@
+| "what got merged today?" / "anything merged today?" | PRs merged since midnight, by title: "Two things: captions fade, and timer sounds." At most three titles, then "and N more". Add "with numbers" (or ask "which PRs got merged today?") to hear the PR numbers too |

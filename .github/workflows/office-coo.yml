@@ -1,0 +1,184 @@
+# The chief operating officer's daily ops review: reads the whole board, fixes
+# what is safe (retries, refills, pause on usage trouble), and posts a short report
+# on the "Office ops" issue. One Claude run a day. See docs/automation.md.
+name: Office COO
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 07:30 in Melbourne (06:30 in winter), before the quiet hours
+  workflow_dispatch:
+
+concurrency:
+  group: office-coo
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+
+jobs:
+  coo:
+    # Dilshan can always press Run; the daily run only happens with the autopilot on.
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.actor == (vars.OFFICE_OWNER || github.repository_owner)) ||
+      (github.event_name == 'schedule' && startsWith(vars.OFFICE_AUTOPILOT, 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    permissions: { contents: read, issues: write, pull-requests: write, actions: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      # The role action needs a checkout at the root; the role files come from .office.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: "docs\n.claude/agents\nscripts", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - name: Find or open the Office ops issue
+        id: ops
+        run: |
+          gh label create office-ops --repo "$GITHUB_REPOSITORY" --color 5319e7 --force \
+            --description "The COO's daily ops report" >/dev/null
+          gh label create office-paused --repo "$GITHUB_REPOSITORY" --color 000000 --force \
+            --description "On any open issue: the manager starts no new work" >/dev/null
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label office-ops --limit 1 --json number -q '.[0].number')
+          if [ -z "$n" ]; then
+            url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "Office ops" --label office-ops \
+              --body "The chief operating officer posts a daily report here: done, in flight, blocked, and the top actions. Add the \`office-paused\` label to this issue to stop the office starting new work.")
+            n="${url##*/}"
+          fi
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+      - name: Snapshot the board
+        env:
+          SLOTS: no fixed number
+          CAP: "0"
+          MAX_OPEN: "0"
+          AUTOPILOT: ${{ startsWith(vars.OFFICE_AUTOPILOT, 'true') }}
+          BUDGET_5H: "0"
+          BUDGET_WEEK: "0" # full Max week (Dilshan, 28 Oct)
+          BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP || '0.85' }}
+        run: |
+          since=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
+          {
+            echo "Settings: slots=$SLOTS daily_cap=$CAP max_open=$MAX_OPEN autopilot=$AUTOPILOT"
+            for l in in-progress in-review needs-info office-failed office-paused merge-conflict; do
+              echo "## Issues labeled $l"
+              gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "$l" --limit 50 --json number,title,updatedAt \
+                -q '.[] | "#\(.number) \(.title) (updated \(.updatedAt))"'
+            done
+            echo "## Closed in the last day"
+            gh issue list --repo "$GITHUB_REPOSITORY" --state closed --search "closed:>=$since" --limit 50 --json number,title \
+              -q '.[] | "#\(.number) \(.title)"'
+            echo "## Open PRs"
+            gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 50 --json number,title,labels,createdAt \
+              -q '.[] | "#\(.number) \(.title) [\([.labels[].name] | join(", "))] opened \(.createdAt)"'
+            echo "## PR pile (health check: why each open PR hasn't merged)"
+            python3 scripts/office_health.py --dry-run || echo "Could not run the health check."
+            echo "## Releases"
+            last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+            echo "Latest tag: ${last:-none}${last:+, made $(git log -1 --format=%cI "$last")}. Version on main: $(grep -m1 -oP '^version = "\K[^"]+' pyproject.toml 2>/dev/null || echo unknown)"
+            echo "Open release PRs:"
+            gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,headRefName \
+              -q '.[] | select(.headRefName | startswith("release/")) | "#\(.number) \(.title)"'
+            echo "Commits on main since ${last:-the start}:"
+            git log --oneline --no-merges ${last:+"$last"..HEAD} | head -100
+            echo "Milestones closed:"
+            gh api "repos/$GITHUB_REPOSITORY/milestones?state=closed" -q '.[] | "\(.title) (closed \(.closed_at))"'
+            echo "## Claude spend estimate (USD, from office-cost artifacts; budgets 5h=\$$BUDGET_5H week=\$$BUDGET_WEEK, stop at $BUDGET_STOP)"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+              -q '.artifacts[] | select(.name | startswith("office-cost-")) | "\(.created_at) \(.name)"' > "$RUNNER_TEMP/costs.txt" \
+              || echo "Could not list the office-cost artifacts, so the spend below is incomplete (not zero)."
+            head -300 "$RUNNER_TEMP/costs.txt"
+            echo "## Spend by role and kind of work, last 24 hours"
+            python3 scripts/usage_by_role.py --hours 24 < "$RUNNER_TEMP/costs.txt" || echo "Could not summarise the spend."
+            echo "## Busy vs idle by group, last 24 hours"
+            python3 scripts/office_capacity.py --hours 24 || echo "Could not work out busy vs idle."
+            echo "## The manager's plan right now (dry run: free slots, ready tickets, what holds them)"
+            python3 scripts/office_manager.py --dry-run || echo "Could not run the manager's plan."
+            echo "## Gaps: outside comments with no office reply (last 7 days)"
+            python3 scripts/outside_activity.py unanswered || echo "Could not list unanswered outside comments."
+            echo "## Gaps: stalled tickets (open, not updated for 3 days or more)"
+            stale=$(date -u -d '3 days ago' +%Y-%m-%d)
+            gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "updated:<$stale -label:office-ops" --limit 30 \
+              --json number,title,labels,updatedAt \
+              -q '.[] | "#\(.number) \(.title) [\([.labels[].name] | join(", "))] (updated \(.updatedAt))"' \
+              || echo "Could not list stalled tickets."
+            echo "## Gaps: roles in the office (.claude/agents)"
+            ls .claude/agents | sed 's/\.md$//' | tr '\n' ' '; echo
+            echo "## Workflow runs in the last day (not skipped)"
+            gh run list --repo "$GITHUB_REPOSITORY" --created ">=$since" --limit 200 \
+              --json databaseId,workflowName,displayTitle,status,conclusion,createdAt \
+              -q '.[] | select(.conclusion != "skipped") | "\(.databaseId) \(.workflowName) | \(.displayTitle) | \(.status) \(.conclusion)"'
+          } > .office/office-board.md
+          wc -l .office/office-board.md
+      - uses: ./.office/.github/actions/role
+        with:
+          role: chief-operating-officer
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh run rerun:*),Bash(gh workflow run office-manager.yml:*),Bash(gh workflow run office.yml:*),Bash(gh workflow run release.yml:*)"
+          max_turns: "30"
+          task: |
+            Do today's ops review of the office. A snapshot of the board is in .office/office-board.md; how the
+            office works is in docs/automation.md. Look deeper with gh where you need to.
+            1. Usage safety comes first. Claude usage can't be read directly, so judge it from the runs: failed
+               runs whose logs (gh run view <id> --log-failed) mention a usage limit, rate limit, overloaded, 401 or
+               an expired token mean stop: add the office-paused label to issue #${{ steps.ops.outputs.number }} and
+               say what you saw. If it is paused and the latest runs are healthy, remove the label.
+               Report Claude spend from the snapshot (cents are in each office-cost artifact name) for the last
+               5 hours and 7 days. The dollar budgets are off (full Max week, #993); if a usage limit was hit,
+               say what the spend was then, so the usage watch's OFFICE_PLAN_WEEK_USD can be tuned. Also flag runs
+               that waste usage (the same PR reviewed again and again, a retry loop).
+               Copy the "Spend by role" tables into the report. Dilshan's goal is that developers (Building) use
+               most of the usage, above 50%, while reviews stay thorough; say whether today met it and what used
+               the most instead.
+            2. Flow: free slots while ready tickets wait, tickets stuck in-progress, failed tickets. You may retry a
+               failed run once (gh run rerun --failed) when the failure looks temporary, and start the manager
+               (gh workflow run office-manager.yml) when slots are free.
+            3. Bottlenecks: copy the "PR pile" line from the snapshot into the report (open PRs, the oldest, how
+               many are stuck and why). The health check already restarts the approval gate and the auto-merge
+               on its own; name any stuck PR it can't fix and why. Also PRs waiting on Dilshan (link each one).
+               Add a "Health" line: the timer, failing-run and idle lines from the same part of the snapshot, and
+               each open "Bug: Office health:" ticket (gh issue list --search 'in:title "Office health"').
+            3b. Capacity (Dilshan's goal: nobody idle while work waits): copy the "Busy vs idle" table and the
+               manager plan's Slots line and notes. Name every rule or cap that left developers or reviewers idle
+               while tickets or PRs waited (merge first, a slot or daily cap, a timer, a concurrency queue). Outside
+               quiet hours and the budget, that is an incident: file one "Bug: Office health: <what was idle>"
+               ticket with the numbers (search first, add a comment to an open one instead), so it gets fixed and
+               written up in docs/office-runbook.md.
+            4. Edit a ticket only to add a missing "**Depends on:**" line; say so in a comment on that ticket.
+            5. Releases: patch releases start on their own as features merge (office-release.yml). You decide
+               when a finished phase needs a minor release, and catch any feature the automatic check missed, by the release policy in
+               .claude/agents/release-manager.md and the "Releases" part of the snapshot. When it says release and no
+               release PR is open and the version on main is already tagged, start it with
+               gh workflow run release.yml -f version=X.Y.Z and say why in the report. Otherwise say in one line
+               why not yet.
+            6. Team gaps: is there a problem that keeps coming back and that no role in docs/agents.md owns (duplicate
+               or low-value tickets piling up, features without a voice command, docs drifting from the code, the
+               same kind of bug again and again)? For each one, file one ticket with gh issue create --label feature,
+               titled "Feature: New role <name>" or "Feature: <role> should also <job>", with what keeps going wrong
+               (links) and what the role would do each run. At most 2 per run, and none while 10 or more bug or
+               feature tickets are open. Search open and closed issues first (gh issue list --state all --search),
+               so you never re-propose one that exists or was turned down. Name them in the report.
+            7. Gaps check: read the three "Gaps" parts of the snapshot. An outside question unanswered for 2 days
+               or more, a kind of work no role owns, or a ticket stalled because no role can do it, each gets one
+               "Feature: New role <name>" or "Feature: <role> should also <job>" ticket (search open and closed
+               issues first; comment on an existing one instead of filing twice; counts toward the 2 in step 6).
+               Never reply to outside comments yourself. Add a "Gaps" line to the report: unanswered outside
+               comments (count and links), stalled tickets (count), and the tickets you filed. Keep the office
+               quiet: never propose a job that runs Claude or comments when there is nothing new.
+            Then post your report as one comment on issue #${{ steps.ops.outputs.number }}, in the format your role
+            describes, ending with what you need from Dilshan. Never merge, approve, push, or change settings.

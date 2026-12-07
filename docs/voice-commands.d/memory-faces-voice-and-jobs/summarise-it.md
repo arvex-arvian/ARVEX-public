@@ -1,0 +1,1 @@
+| "summarise it", "read me the lease", "what does the contract say about notice?" | Reads a text, Markdown, PDF or Word file from your allowed folders and answers in a few sentences. Says when it only read the first part. Scanned or protected PDFs and other file types get a plain "I can't read that" |

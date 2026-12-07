@@ -1,0 +1,1 @@
+| "is the backup brain ready?", "which backup brain do you have?" | Whether the backup brain (for when Claude can't answer) is running and has its model, or which one it is. No call to Claude. Setup in [LOCAL_BRAIN.md](LOCAL_BRAIN.md) |

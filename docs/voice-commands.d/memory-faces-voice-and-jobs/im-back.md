@@ -1,0 +1,1 @@
+| "I'm back", "ARVEX, I'm back" | While covered: the meeting camera fades back to your webcam, ARVEX says "Welcome back. You're live." (or "..., and still muted." if your mic was muted before), and only then puts your mic back as it was. When you're not covered, "I'm back" works as before (it wakes ARVEX) |

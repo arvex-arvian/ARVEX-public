@@ -1,0 +1,1 @@
+| "is the mouse linked?" (also "is Mouse Without Borders working?", "check the mouse link") | Answers from this PC's Mouse Without Borders connection: linked, not linked or unknown. Read-only and instant |

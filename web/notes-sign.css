@@ -1,0 +1,79 @@
+/* The "Taking notes" sign (web/notes-sign.js), shared by the face (index.html) and the side screens (screen.html).
+   It sits outside .hud so it never fades with it, and it is not tied to the face state. */
+:root {
+  --notes-red: #ff4d5e;
+  --notes-ink: #ffe6e9;
+  --notes-bg: rgba(24, 4, 8, 0.72);
+  --notes-edge: rgba(255, 77, 94, 0.55);
+  --notes-glow: 0 0 18px rgba(255, 77, 94, 0.45);
+  --notes-size: clamp(22px, 1.9vw, 40px);  /* about 36 px on a 1080p monitor: readable from 3 m */
+  --notes-pulse: 1.6s;  /* halo breath; keep at 1.2 s or more */
+  --notes-fade: 300ms;
+}
+
+.notes-sign {
+  position: fixed;
+  top: clamp(16px, 3vw, 40px);
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.35em 0.9em;
+  transform: translate(-50%, -8px);
+  border: 1px solid var(--notes-edge);
+  border-radius: 999px;
+  background: var(--notes-bg);
+  box-shadow: var(--notes-glow);
+  color: var(--notes-ink);
+  font-family: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+  font-size: var(--notes-size);
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--notes-fade) ease-out, transform var(--notes-fade) ease-out,
+              visibility 0s linear var(--notes-fade);
+}
+.notes-sign.on {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+.notes-label { text-transform: uppercase; letter-spacing: 0.18em; }
+.notes-time {
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--notes-fade) ease;
+}
+.notes-dot {
+  position: relative;
+  width: 0.7em;
+  height: 0.7em;
+  border: 2px solid var(--notes-red);
+  border-radius: 50%;
+  background: var(--notes-red);
+  transition: background-color var(--notes-fade) ease;
+}
+.notes-dot::after {  /* the halo that breathes; the dot itself stays solid and never flashes */
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--notes-red);
+  opacity: 0;
+  animation: notes-halo var(--notes-pulse) ease-out infinite;
+}
+.notes-sign.paused .notes-dot { background-color: transparent; }  /* a hollow ring: differs in shape, not only motion */
+.notes-sign.paused .notes-dot::after { animation: none; }
+.notes-sign.paused .notes-time { opacity: 0.55; }
+@keyframes notes-halo {
+  from { transform: scale(1); opacity: 0.5; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-sign { transform: translate(-50%, 0); transition-duration: 200ms, 200ms, 0s; }
+  .notes-dot::after { animation: none; }
+}

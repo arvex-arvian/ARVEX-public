@@ -1,0 +1,48 @@
+# Pull requests opened by people (not the office pipeline) get the same review
+# desk: code reviewer, security reviewer, QA tester, then the approver.
+# No developer fix round here: nobody pushes to your branch without being asked.
+name: PR review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+
+# Each job asks for what it needs; anything else gets no token rights.
+permissions: {}
+
+jobs:
+  # Until the Claude token secret is added, skip quietly instead of failing every PR.
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
+    steps:
+      - id: check
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::CLAUDE_CODE_OAUTH_TOKEN is not set, so the AI review is skipped. See docs/automation.md."; fi
+
+  review:
+    needs: token
+    # Skip drafts, PRs from forks (they get no secrets) and PRs the office opened itself
+    # (on an office/ branch, or authored by github-actions[bot]): the office pipeline reviews those.
+    if: |
+      needs.token.outputs.ok == 'true' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'office/') &&
+      github.event.pull_request.user.login != 'github-actions[bot]' &&
+      !(github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.event.pull_request.user.login))
+    # actions and checks: the review desk starts CI if nothing did and the approver reads it (#503).
+    permissions: { contents: write, pull-requests: write, issues: write, actions: write, checks: read }
+    # One review desk per PR at a time on our own Gitea (#123): a second ask waits, then finds the verdict
+    # on that commit and stops. On GitHub each run keeps a group of its own, as before.
+    concurrency:
+      group: ${{ github.server_url != 'https://github.com' && format('review-desk-{0}', github.event.pull_request.number) || format('review-desk-run-{0}', github.run_id) }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/office-review.yml
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+    secrets: inherit

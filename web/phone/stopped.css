@@ -1,0 +1,11 @@
+/* The "ARVEX is stopped" page (web/phone/stopped.html, #1579): the phone app's colours, nothing else. */
+html, body { margin: 0; height: 100%; background: #060d1e; color: #cfe8ff;
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+body { display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 24px 0; }
+.card { max-width: 22rem; text-align: center; }
+h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.02em; margin: 0 0 0.75rem; }
+.state, .pair, .note { margin: 0.5rem 0; color: #8fb4d8; }
+.start { margin-top: 1rem; min-width: 10rem; min-height: 44px; padding: 0.6rem 1.4rem; border-radius: 22px;
+  border: 1px solid #4fc3ff; background: rgba(79, 195, 255, 0.15); color: #e6f6ff; font: inherit; }
+.start:active { background: rgba(79, 195, 255, 0.3); }
+[hidden] { display: none !important; }

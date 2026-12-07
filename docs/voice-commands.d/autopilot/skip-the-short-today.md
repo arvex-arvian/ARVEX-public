@@ -1,0 +1,1 @@
+| "skip the Short today" / "skip the gig check today" / "skip the Apify check today" | That job doesn't run again today. The Apify check has one slot a month, so skipping it waits for next month; "run the Apify check now" catches up |

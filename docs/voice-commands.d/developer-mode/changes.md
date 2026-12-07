@@ -1,0 +1,1 @@
+| changes | "what's new", "what changed", "anything changed since yesterday", "what changed this week", "what did the office do today" | "what's new machan", "anything new ah", "what changed aney" | no | #775 |

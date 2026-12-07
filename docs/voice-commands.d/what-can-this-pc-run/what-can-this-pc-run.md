@@ -1,0 +1,1 @@
+| "what can this PC run?" (or "hardware check") | Reads the memory, free disk space and graphics card, then says which local backup brain fits, for example "This PC can run Qwen 2.5 3B on the CPU. About 15 to 25 words a second." If something is too small it says what to free up |

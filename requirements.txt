@@ -1,0 +1,28 @@
+# ARVEX runtime dependencies (Windows 10/11, Python 3.10+)
+anthropic>=2.3,<3
+aiohttp>=3.14.5,<4
+edge-tts>=7.3.1,<8
+kokoro-onnx>=0.6.1,<0.7; python_version < "3.14"  # backup voice that runs on this PC
+imageio-ffmpeg>=0.6.0,<1  # ships ffmpeg, which deepens the voice presets (arvex/voices.py)
+faster-whisper>=1.2.1,<2
+numpy>=2.2.6
+mss>=10.2.0,<11  # screenshots
+Pillow>=12.3.0 # shrinking screenshots
+rapidfuzz>=3.14.5,<4
+psutil>=5.9.8,<8  # watchers: is this program still running? read-only (BSD-3-Clause)
+pypdf>=6.21.2,<7  # reading PDF text for read_file (BSD-3-Clause, pure Python)
+pywebpush>=2.5,<3  # phone alerts: Web Push encryption and VAPID keys (MPL-2.0; brings cryptography)
+cryptography>=44.0.1,<51  # Face ID approvals: ES256 passkey check in arvex/passkey.py (Apache-2.0 or BSD-3-Clause)
+sounddevice>=0.5.6,<1
+keyboard>=0.13.5,<1
+soundcard>=0.4.4,<1; sys_platform == "win32"  # meeting notes: the PC's sound (BSD licence)
+PyAudioWPatch>=0.2.12,<0.3; sys_platform == "win32"  # echo cancelling: the PC's sound (MIT); soundcard crashed there (#714)
+winotify>=1.1,<2; sys_platform == "win32"  # Windows pop-ups for alerts (MIT)
+keyring>=25.7.0,<26  # Windows Credential Manager, for the password vault
+pywebview>=5.4,<7; sys_platform == "win32"  # ARVEX's own app windows for the face (WebView2, BSD licence)
+pycaw>=20240210,<20270101; sys_platform == "win32"  # PC volume (MIT); brings comtypes, used for brightness
+comtypes>=1.4.17; sys_platform == "win32"  # UI Automation password check before typing (MIT); also comes with pycaw
+openpyxl>=3.1.5,<4  # shop: Excel products (MIT, pure Python)
+python-docx>=1.2.0,<2  # shop: Word guides (MIT, pure Python)
+tomli>=2.5.0,<3; python_version < "3.11"  # tomllib backport for Python 3.10
+tzdata>=2024.1; sys_platform == "win32"  # time zone data for the Shorts posting slots in Melbourne time (Apache-2.0, data only)

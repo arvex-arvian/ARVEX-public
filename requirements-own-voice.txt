@@ -1,0 +1,11 @@
+# Extra packages for speaking in Dilshan's own voice (OpenVoice v2). Installed by
+# scripts\setup-own-voice.bat, which also installs CPU-only torch and OpenVoice itself
+# (with --no-deps, because OpenVoice pins old versions of these). Versions are the ones
+# tested on Dilshan's PC (#128).
+librosa==0.11.0
+inflect==7.6.0
+Unidecode==1.4.0
+eng_to_ipa==0.0.2
+jieba==0.42.1
+cn2an==0.5.24
+pypinyin==0.55.0

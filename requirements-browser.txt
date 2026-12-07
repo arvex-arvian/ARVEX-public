@@ -1,0 +1,3 @@
+# ARVEX's own browser (#893): fills forms in a Chrome window of its own over the DevTools protocol.
+# Optional. ARVEX uses the Chrome already installed, so `playwright install` is not needed.
+playwright==1.55.0

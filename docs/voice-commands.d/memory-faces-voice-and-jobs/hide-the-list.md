@@ -1,0 +1,1 @@
+| "hide the list", "close the card", "hide the chart", "clear the screen" ("hide that", "put that away" and "close that" while a card is showing) | Hides the list card now (Esc does too). Says "Nothing's on screen." if there is none |

@@ -1,0 +1,40 @@
+# Ask any role for help by mentioning @claude in an issue or PR comment, for
+# example "@claude as conversation-designer, make the greeting shorter".
+# Only the repository owner can trigger it.
+name: Claude on mention
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened]
+
+jobs:
+  claude:
+    if: |
+      github.event.sender.login == (vars.OFFICE_OWNER || github.repository_owner) && (
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 1 }
+      - uses: anthropics/claude-code-action@925afb53776cf1a2b738c6bdbed37b4d4000ef13 # v1.0.262
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          settings: '{"includeCoAuthoredBy": false, "attribution": {"commit": "", "pr": ""}}'
+          claude_args: |
+            --max-turns 40
+            --append-system-prompt "This repo has role agents in .claude/agents (chief-operating-officer, product-manager, engineering-manager, delivery-lead, tech-lead, solution-architect, conversation-designer, ui-designer, backend-developer, voice-engineer, ai-engineer, frontend-developer, ios-developer, integrations-engineer, automation-engineer, ml-engineer, prototyper, code-reviewer, security-reviewer, qa-tester, mobile-qa-tester, accessibility-specialist, performance-engineer, approver, release-manager, devops-engineer, reliability-engineer, technical-writer). If the comment names a role, hand the work to that subagent. Never add Co-Authored-By lines to commits."

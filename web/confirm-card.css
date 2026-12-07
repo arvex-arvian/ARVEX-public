@@ -1,0 +1,151 @@
+/* The confirmation card and the action strip (web/confirm-card.js), shared by every face design (#49).
+   Both sit outside .hud so they never fade with it. The card is plain DOM, with no backdrop-filter, to stay cheap. */
+:root {
+  --confirm: #ff8028;              /* deliberately not --accent-think: "needs your answer" must not read as "busy" */
+  --confirm-strong: #ff5a3c;
+  --confirm-soon: #ffe2b8;
+  --confirm-ink: #fff1e0;
+  --confirm-bg: rgba(20, 9, 2, 0.88);
+  --confirm-edge: rgba(255, 128, 40, 0.6);
+  --confirm-glow: 0 0 28px rgba(255, 128, 40, 0.45);
+  --confirm-size: clamp(22px, 2vw, 40px);  /* about 36 px on 1080p, as the notes sign */
+  --confirm-width: min(440px, 34vw);
+  --confirm-pad: 18px 22px 16px;
+  --confirm-label: 14px;
+  --confirm-outcome: 20px;         /* the label once answered */
+  --confirm-btn: 18px;             /* the buttons and the hint */
+  --confirm-secs: 16px;
+  --confirm-fade: 220ms;
+  --confirm-hold: 700ms;           /* keep in step with OUTCOME_HOLD_MS in confirm-card.js */
+  --strip-size: clamp(15px, 1.2vw, 24px);
+  --strip-ink: #cfeaff;
+  --strip-pulse: 1.6s;
+  --strip-fade: 300ms;
+}
+
+.confirm-card {
+  position: fixed;
+  right: 4vw;
+  top: 50%;
+  z-index: 28;
+  width: var(--confirm-width);
+  box-sizing: border-box;
+  padding: var(--confirm-pad);
+  border: 1px solid var(--confirm-edge);
+  border-radius: 14px;
+  background: var(--confirm-bg);
+  box-shadow: var(--confirm-glow);
+  color: var(--confirm-ink);
+  font-family: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(24px, -50%);
+  transition: opacity var(--confirm-fade) ease, transform var(--confirm-fade) ease, visibility 0s linear 250ms;
+}
+.confirm-card.on {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
+  transition: opacity var(--confirm-fade) ease, transform var(--confirm-fade) ease;
+}
+.confirm-card[data-tier="strong"] { border-color: var(--confirm-strong); box-shadow: 0 0 28px rgba(255, 90, 60, 0.5); }
+
+.confirm-label {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: var(--confirm-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--confirm);
+}
+.confirm-card[data-tier="strong"] .confirm-label { color: var(--confirm-strong); }
+.confirm-summary {
+  margin: 10px 0 14px;
+  font-size: var(--confirm-size);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.confirm-buttons { display: flex; align-items: center; gap: 12px; }
+.confirm-btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--confirm);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--confirm-ink);
+  font: inherit;
+  font-size: var(--confirm-btn);
+  cursor: pointer;
+}
+.confirm-btn.yes { background: var(--confirm); color: #1a0a02; font-weight: 600; }
+.confirm-btn:focus-visible { outline: 2px solid var(--confirm-soon); outline-offset: 2px; }
+.confirm-hint { flex: 1; color: var(--confirm); font-size: var(--confirm-btn); transition: color 300ms ease; }
+.confirm-hint.flash { color: var(--confirm-ink); }
+.confirm-btn[hidden], .confirm-hint[hidden] { display: none; }
+
+.confirm-clock { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.confirm-bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 128, 40, 0.2); overflow: hidden; }
+.confirm-fill { height: 100%; background: var(--confirm); transform-origin: left; }
+.confirm-card.soon .confirm-fill { background: var(--confirm-soon); }  /* a colour change, never a blink */
+.confirm-secs { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--confirm-secs); color: var(--confirm); }
+
+/* After the answer: one word for a moment, then the card fades. */
+.confirm-card[data-outcome] .confirm-buttons, .confirm-card[data-outcome] .confirm-clock { display: none; }
+.confirm-card[data-outcome] .confirm-label { font-size: var(--confirm-outcome); }
+.confirm-card[data-outcome="approved"] { border-color: var(--accent, #4ee0ff); box-shadow: 0 0 28px rgba(78, 224, 255, 0.4); }
+.confirm-card[data-outcome="approved"] .confirm-label { color: var(--accent, #4ee0ff); }
+.confirm-card[data-outcome="denied"] .confirm-label,
+.confirm-card[data-outcome="cancelled"] .confirm-label,
+.confirm-card[data-outcome="timeout"] .confirm-label { color: rgba(255, 241, 224, 0.6); }
+
+/* While a card is open the "Go ahead" caption stays away, and the Y / N hint shows. */
+body.confirming #caption { opacity: 0; }
+.keys-confirm { display: none; }
+body.confirming .keys-confirm { display: inline; }
+
+/* The action strip: one line at the bottom right, clear of the face's centre. */
+.action-strip {
+  position: fixed;
+  right: 4vw;
+  bottom: clamp(16px, 3vw, 40px);
+  z-index: 20;
+  max-width: 30vw;
+  text-align: right;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: var(--strip-size);
+  color: var(--strip-ink);
+  opacity: 0;
+  transition: opacity var(--strip-fade) ease;
+  pointer-events: none;
+}
+.action-strip.on { opacity: 0.9; }
+.strip-dot {
+  display: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.6em;
+  border-radius: 50%;
+  background: var(--confirm);
+  box-shadow: 0 0 10px var(--confirm);
+  animation: strip-breathe var(--strip-pulse) ease-in-out infinite;
+}
+.action-strip[data-status="running"] .strip-dot { display: inline-block; }
+.action-strip[data-status="failed"], .action-strip[data-status="denied"] { color: #ff8a8a; }
+@keyframes strip-breathe { 50% { box-shadow: 0 0 2px var(--confirm); } }
+
+@media (max-aspect-ratio: 3/4) {
+  .confirm-card { right: 4vw; left: 4vw; width: auto; top: auto; bottom: 22vh; transform: translateY(24px); }
+  .confirm-card.on { transform: none; }
+  .action-strip { right: 0; left: 0; max-width: none; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confirm-card, .confirm-card.on { transform: translate(0, -50%); transition: opacity var(--confirm-fade) ease, visibility 0s linear 250ms; }
+  .confirm-card.on { transition: opacity var(--confirm-fade) ease; }
+  .strip-dot { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) and (max-aspect-ratio: 3/4) {
+  .confirm-card, .confirm-card.on { transform: none; }
+}

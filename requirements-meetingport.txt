@@ -1,0 +1,4 @@
+# Meetingport (#1473): the "OBS Virtual Camera" Google Meet picks. Optional, and only on your own PC:
+# pyvirtualcam is GPLv2, so it stays out of requirements.txt and the installer. Needs OBS 26+ for the driver.
+# The mic mute also needs pycaw, comtypes and psutil: those are already pinned in requirements.txt.
+pyvirtualcam>=0.12,<1; sys_platform == "win32"

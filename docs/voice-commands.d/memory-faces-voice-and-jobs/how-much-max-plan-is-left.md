@@ -1,0 +1,1 @@
+| "how much Max plan is left today?", "Max plan left" | Work jobs and minutes left on the Max plan today, for example "Seven work jobs and forty minutes left on the Max plan today", or that Max is off (#964). No call to Claude |

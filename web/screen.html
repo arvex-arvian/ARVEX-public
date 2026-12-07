@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'">
+  <title>ARVEX screen</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/screen.css">
+  <link rel="stylesheet" href="/static/notes-sign.css">
+  <link rel="stylesheet" href="/static/alert-card.css">
+  <link rel="stylesheet" href="/static/tv-strip.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <canvas id="boot" aria-hidden="true"></canvas>
+  <div id="notes-sign" class="notes-sign" role="status">
+    <span class="notes-dot" aria-hidden="true"></span>
+    <span class="notes-label" aria-live="polite">Taking notes</span>
+    <span class="notes-time" role="timer">00:00</span>
+  </div>
+  <section id="shop-gallery" class="shop-gallery" aria-label="Listing images">
+    <h1 id="shop-title" class="shop-title"></h1>
+    <figure class="shop-cover"><span id="shop-slot-cover"></span><figcaption>Cover 1280x720</figcaption></figure>
+    <div class="shop-side">
+      <figure><span id="shop-slot-thumbnail"></span><figcaption>Thumbnail 600x600</figcaption></figure>
+      <figure><span id="shop-slot-preview"></span><figcaption>Preview 1280x720</figcaption></figure>
+    </div>
+    <p class="shop-hint">Say "hide the cover", or press G</p>
+  </section>
+  <script src="/static/particles-gl.js"></script>
+  <script src="/static/face-tokens.js"></script>
+  <script src="/static/face-shape.js"></script>
+  <script src="/static/face-lines.js"></script>
+  <script src="/static/face-land.js"></script>
+  <script src="/static/face-pace.js"></script>
+  <script src="/static/face-motion.js"></script>
+  <script src="/static/face-figure.js"></script>
+  <script src="/static/face-contours.js"></script>
+  <script src="/static/face-glow.js"></script>
+  <script src="/static/face-spray.js"></script>
+  <script src="/static/face-land-draw.js"></script>
+  <script src="/static/face.js"></script>
+  <script src="/static/stream.js"></script>
+  <script src="/static/notes-sign.js"></script>
+  <script src="/static/alert-card.js"></script>
+  <script src="/static/tv-strip.js"></script>
+  <script src="/static/tv-board.js"></script>
+  <script src="/static/screen.js"></script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+"""The argument parser: the subcommands and flags the office workflows use."""
+
+from __future__ import annotations
+
+import argparse
+
+from .base import VERSION
+
+# ---------------------------------------------------------------- argument parsing
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="gh", description="gh for Gitea: the subset the office workflows use.")
+    root.add_argument("--version", action="version", version=VERSION)
+    groups = root.add_subparsers(dest="group", required=True)
+
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("-R", "--repo")
+
+    out = argparse.ArgumentParser(add_help=False)
+    out.add_argument("--json", nargs="?", const="")
+    out.add_argument("-q", "--jq")
+
+    body = argparse.ArgumentParser(add_help=False)
+    body.add_argument("-b", "--body")
+    body.add_argument("-F", "--body-file")
+
+    def actions(name: str) -> argparse._SubParsersAction:
+        p = groups.add_parser(name)
+        return p.add_subparsers(dest="action", required=True)
+
+    # issue
+    issue = actions("issue")
+    p = issue.add_parser("list", parents=[common, out])
+    p.add_argument("-s", "--state", default="open", choices=["open", "closed", "all"])
+    p.add_argument("-l", "--label", action="append")
+    p.add_argument("-L", "--limit", type=int, default=30)
+    p.add_argument("-S", "--search")
+    p.add_argument("-A", "--author")
+    p = issue.add_parser("view", parents=[common, out])
+    p.add_argument("number")
+    p.add_argument("-c", "--comments", action="store_true")
+    p = issue.add_parser("create", parents=[common, body])
+    p.add_argument("-t", "--title")
+    p.add_argument("-l", "--label", action="append")
+    p = issue.add_parser("comment", parents=[common, body])
+    p.add_argument("number")
+    p = issue.add_parser("edit", parents=[common, body])
+    p.add_argument("number")
+    p.add_argument("-t", "--title")
+    p.add_argument("--add-label", action="append")
+    p.add_argument("--remove-label", action="append")
+    p = issue.add_parser("close", parents=[common])
+    p.add_argument("number")
+    p.add_argument("-c", "--comment")
+    p.add_argument("-r", "--reason")
+    for name in ("reopen", "pin"):
+        issue.add_parser(name, parents=[common]).add_argument("number")
+    p = issue.add_parser("lock", parents=[common])
+    p.add_argument("number")
+    p.add_argument("-r", "--reason")
+
+    # pr
+    pr = actions("pr")
+    p = pr.add_parser("list", parents=[common, out])
+    p.add_argument("-s", "--state", default="open", choices=["open", "closed", "merged", "all"])
+    p.add_argument("-l", "--label", action="append")
+    p.add_argument("-L", "--limit", type=int, default=30)
+    p.add_argument("-S", "--search")
+    p.add_argument("-H", "--head")
+    p.add_argument("-B", "--base")
+    p.add_argument("-A", "--author")
+    p = pr.add_parser("view", parents=[common, out])
+    p.add_argument("number", nargs="?")
+    p.add_argument("-c", "--comments", action="store_true")
+    p = pr.add_parser("create", parents=[common, body])
+    p.add_argument("-t", "--title")
+    p.add_argument("-H", "--head")
+    p.add_argument("-B", "--base")
+    p = pr.add_parser("comment", parents=[common, body])
+    p.add_argument("number", nargs="?")
+    p = pr.add_parser("edit", parents=[common, body])
+    p.add_argument("number", nargs="?")
+    p.add_argument("-t", "--title")
+    p.add_argument("-B", "--base")
+    p.add_argument("--add-label", action="append")
+    p.add_argument("--remove-label", action="append")
+    p = pr.add_parser("diff", parents=[common])
+    p.add_argument("number", nargs="?")
+    p.add_argument("--name-only", action="store_true")
+    p.add_argument("--color")
+    p = pr.add_parser("checks", parents=[common])
+    p.add_argument("number", nargs="?")
+    p = pr.add_parser("merge", parents=[common])
+    p.add_argument("number", nargs="?")
+    style = p.add_mutually_exclusive_group()
+    style.add_argument("-s", "--squash", action="store_true")
+    style.add_argument("-m", "--merge", action="store_true")
+    style.add_argument("-r", "--rebase", action="store_true")
+    p.add_argument("--auto", action="store_true")
+    p.add_argument("-b", "--body")
+    p.add_argument("-t", "--subject")
+    p.add_argument("--match-head-commit")
+    p.add_argument("-d", "--delete-branch", action="store_true")
+    p = pr.add_parser("close", parents=[common])
+    p.add_argument("number", nargs="?")
+    p.add_argument("-c", "--comment")
+    p.add_argument("-d", "--delete-branch", action="store_true")
+    pr.add_parser("reopen", parents=[common]).add_argument("number", nargs="?")
+
+    # label
+    label = actions("label")
+    p = label.add_parser("create", parents=[common])
+    p.add_argument("name")
+    p.add_argument("-c", "--color")
+    p.add_argument("-d", "--description")
+    p.add_argument("-f", "--force", action="store_true")
+    label.add_parser("list", parents=[common, out])
+
+    # run
+    run = actions("run")
+    p = run.add_parser("list", parents=[common, out])
+    p.add_argument("-w", "--workflow")
+    p.add_argument("-s", "--status")
+    p.add_argument("-b", "--branch")
+    p.add_argument("-e", "--event")
+    p.add_argument("--created")
+    p.add_argument("-L", "--limit", type=int, default=20)
+    p = run.add_parser("view", parents=[common, out])
+    p.add_argument("run_id")
+    p.add_argument("--log", action="store_true")
+    p.add_argument("--log-failed", action="store_true")
+    p = run.add_parser("rerun", parents=[common])
+    p.add_argument("run_id")
+    p.add_argument("--failed", action="store_true")
+    p.add_argument("-j", "--job")
+
+    # workflow
+    wf = actions("workflow")
+    p = wf.add_parser("run", parents=[common])
+    p.add_argument("workflow")
+    p.add_argument("-r", "--ref")
+    p.add_argument("-f", "--raw-field", action="append")
+    p.add_argument("-F", "--field", action="append")
+
+    # release
+    rel = actions("release")
+    p = rel.add_parser("list", parents=[common, out])
+    p.add_argument("-L", "--limit", type=int, default=30)
+    p.add_argument("--exclude-drafts", action="store_true")
+    p = rel.add_parser("view", parents=[common, out])
+    p.add_argument("tag")
+    for name in ("create", "edit"):
+        p = rel.add_parser(name, parents=[common])
+        p.add_argument("tag")
+        p.add_argument("-t", "--title")
+        p.add_argument("-n", "--notes")
+        p.add_argument("-F", "--notes-file")
+        p.add_argument("--target")
+        p.add_argument("-d", "--draft", action="store_true")
+        p.add_argument("-p", "--prerelease", action="store_true")
+        p.add_argument("--latest", action="store_true")
+
+    # api
+    p = groups.add_parser("api", parents=[common])
+    p.add_argument("endpoint")
+    p.add_argument("-X", "--method")
+    p.add_argument("-f", "--raw-field", action="append")
+    p.add_argument("-F", "--field", action="append")
+    p.add_argument("-H", "--header", action="append")
+    p.add_argument("--paginate", action="store_true")
+    p.add_argument("--slurp", action="store_true")
+    p.add_argument("-q", "--jq")
+    p.add_argument("--silent", action="store_true")
+    return root

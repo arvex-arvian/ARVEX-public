@@ -1,0 +1,1 @@
+| "show the call card", "hide the call card" (or O on the face) | Brings back or takes away the card of the call ARVEX is on. "Hide the card" and "clear the screen" hide it too. Its HANG UP ends ARVEX's part of the call; hang up on your phone too |

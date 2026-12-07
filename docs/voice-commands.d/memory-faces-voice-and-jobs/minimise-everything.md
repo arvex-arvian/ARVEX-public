@@ -1,0 +1,1 @@
+| "minimise everything", "show the desktop", then "bring them back" | Minimises every window except ARVEX's face and side screens ("Desktop clear."), and later restores exactly those windows, in their old order ("Windows back."). Nothing is closed and no keys are pressed. A restart forgets the list |

@@ -1,0 +1,1 @@
+| "pin the clock", "show the clock", "keep the clock on screen", "hide the clock", "clock off" | Keeps the clock in the top corner showing while the rest of the on-screen text fades, or lets it fade again. Remembered after a restart. **K** on the face does the same |

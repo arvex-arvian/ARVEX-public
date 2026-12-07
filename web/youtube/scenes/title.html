@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Nova long video scene: title</title>
+<style>
+:root{
+  --v-bg:#02060c; --v-panel:rgba(70,200,255,.06); --v-line:rgba(70,200,255,.22);
+  --v-ink:#e6fbff; --v-ink-dim:rgba(190,235,250,.72); --v-accent:#46c8ff; --v-nova:#245cdc;
+  --v-font:"Bahnschrift","Segoe UI",sans-serif; --v-mono:"Cascadia Mono","Consolas",monospace;
+  --v-margin:96px; --v-host-x:1480px; --v-host-y:640px;  /* main text never enters x>1480 and y>640 */
+  --v-h1:120px; --v-h2:84px; --v-body:48px; --v-small:30px; /* at 1080p; body never under 44px */
+  --v-ease:cubic-bezier(.2,.8,.2,1); --v-in:400ms; --v-stagger:60ms; --v-reveal:500ms; --v-out:400ms;
+  --v-rise:24px; /* biggest move, slide-up only */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--v-bg);color:var(--v-ink);font-family:var(--v-font)}
+body{background-image:linear-gradient(rgba(70,200,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(70,200,255,.08) 1px,transparent 1px);background-size:96px 96px}
+.bar,.counter,.ai{position:absolute;font-family:var(--v-mono);font-size:var(--v-small);letter-spacing:.08em;text-transform:uppercase}
+.bar{left:var(--v-margin);top:48px;color:var(--v-accent);display:flex;gap:24px;align-items:center}
+.ticks{display:flex;gap:8px}
+.tick{width:24px;height:4px;background:var(--v-line)}
+.tick.done{background:var(--v-accent)}
+.counter{right:var(--v-margin);top:48px;color:var(--v-ink-dim)}
+.ai{left:var(--v-margin);bottom:48px;color:var(--v-ink-dim);text-transform:none;letter-spacing:0;font-family:var(--v-font)}
+#main{position:absolute;left:var(--v-margin);top:160px;width:1304px;height:740px}
+#kicker{position:absolute;top:150px;left:0;font-family:var(--v-mono);font-size:var(--v-small);letter-spacing:.14em;text-transform:uppercase;color:var(--v-accent)}
+#headline{position:absolute;top:220px;left:0;width:1304px;font-size:var(--v-h1);font-weight:700;line-height:1.1}
+#headline.small{font-size:var(--v-h2)}
+#headline span{display:inline-block;margin-right:.3em}
+</style>
+</head>
+<body>
+<div class="bar"><span id="label"></span><span class="ticks" id="ticks"></span></div>
+<div class="counter" id="counter"></div>
+<div class="ai">Made with AI tools</div>
+<div id="main"><div id="kicker"></div><div id="headline"></div></div>
+<script>
+// Every piece of script text goes in with textContent only: never HTML, a URL or a path.
+const ANIMS = [];
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+function anim(el, keyframes, opts) {
+  const a = el.animate(keyframes, Object.assign({fill: "both", easing: EASE}, opts));
+  a.pause();
+  ANIMS.push(a);
+  return a;
+}
+function shell(label, p) {
+  document.getElementById("label").textContent = "// " + String(p.chapter).padStart(2, "0") + " · " + label;
+  const ticks = document.getElementById("ticks");
+  for (let i = 1; i <= p.chapters; i++) {
+    const t = document.createElement("span");
+    t.className = "tick" + (i <= p.chapter ? " done" : "");
+    ticks.appendChild(t);
+  }
+  document.getElementById("counter").textContent = "Tools shown " + p.tool + "/" + p.tools;
+}
+function exitMain(timing) {
+  anim(document.getElementById("main"), [{opacity: 1}, {opacity: 0}], {duration: 400, delay: timing.exitAt});
+}
+window.arvexSeek = ms => { for (const a of ANIMS) a.currentTime = ms; };
+window.fill = window.arvexFill = data => {
+  shell("Intro", data.position);
+  const kicker = document.getElementById("kicker");
+  kicker.textContent = data.kicker;
+  anim(kicker, [{opacity: 0, transform: "translateY(24px)"}, {opacity: 1, transform: "none"}], {duration: 400, delay: 300});
+  const headline = document.getElementById("headline");
+  if (data.title.length > 24) headline.className = "small";
+  data.title.split(/\s+/).filter(Boolean).forEach((word, i) => {
+    const span = document.createElement("span");
+    span.textContent = word;
+    headline.appendChild(span);
+    anim(span, [{opacity: 0, transform: "translateY(24px)"}, {opacity: 1, transform: "none"}], {duration: 400, delay: 700 + i * 60});
+  });
+  exitMain(data.timing);
+  window.arvexSeek(0);
+};
+</script>
+</body>
+</html>

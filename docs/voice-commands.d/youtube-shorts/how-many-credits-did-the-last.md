@@ -1,0 +1,1 @@
+| "how many credits did the last video use", "what did the last video cost", "what did the clips cost", "how many credits did that video take" | "The last video used 48 credits for 6 clips, sir, as estimated." From the latest Short's clip ledger; Flow is not opened |

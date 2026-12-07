@@ -1,0 +1,1 @@
+| "let the free brain use tools", "keep tools with Claude" | Lets the free brain on this PC use a few safe tools (weather, lists, face, voice, sleep, about ARVEX) or keeps all tools with Claude (#50). Off by default, remembered after a restart, and works with no Claude key. See `docs/LOCAL_BRAIN.md` |

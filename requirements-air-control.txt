@@ -1,0 +1,5 @@
+# Optional packages for Air Control (#1209): `pip install -r requirements-air-control.txt` (docs/AIR_CONTROL.md).
+# Not core deps: the main pytest run and ARVEX itself start fine without them. The spike (#1207) was tested with
+# mediapipe 1.2.0 and OpenCV 5.0. Headless OpenCV, because ARVEX shows no camera window.
+mediapipe>=1.2,<2
+opencv-python-headless>=5.0,<6

@@ -1,0 +1,12 @@
+{
+  "name": "party",
+  "phrases": ["party mode", "start party mode", "party time", "start the party", "dance", "dance mode", "let's dance"],
+  "loop": true,
+  "max_seconds": 600,
+  "desk": null,
+  "steps": [
+    {"zones": {"all": {"on": true, "bri": 255, "fx": 9, "sx": 200, "col": [[255, 0, 80]]}}, "hold": 4},
+    {"zones": {"all": {"on": true, "bri": 255, "fx": 9, "sx": 200, "col": [[0, 120, 255]]}}, "hold": 4},
+    {"zones": {"all": {"on": true, "bri": 255, "fx": 9, "sx": 200, "col": [[140, 0, 255]]}}, "hold": 4}
+  ]
+}

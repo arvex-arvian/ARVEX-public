@@ -1,0 +1,1 @@
+| "pair my phone", "connect my iPhone", "pairing code" | At the PC only: ARVEX says and shows an 8-character code. Type it in the iPhone app within 10 minutes. It works once. Asked from the iPhone app, by phone voice or through the Shortcut, ARVEX gives no code and says "Pair a new phone at the PC" |

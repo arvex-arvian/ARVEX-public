@@ -1,0 +1,31 @@
+{
+  "about": "The ARVEX status Shortcut (#16): is ARVEX up, what is it doing, is it paused. No Claude call. tests/test_shortcut_more.py checks it against arvex/phone_routes_status.py. Placeholders only: never put a token or a PC address in this file.",
+  "name": "ARVEX status",
+  "share_link": "TODO(Dilshan): the iCloud link of a copy made from this recipe with both Import Questions set up",
+  "import_questions": [
+    {"variable": "address", "asks": "Your ARVEX address, the https://...ts.net one from tailscale serve (no / at the end)"},
+    {"variable": "token", "asks": "Your phone token from the Pair ARVEX Shortcut"}
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/api/check",
+    "url": "{address}/api/check",
+    "headers": {"Authorization": "Bearer {token}"},
+    "timeout_seconds": 10
+  },
+  "response_keys": ["state", "paused"],
+  "speak": {
+    "paused": "ARVEX is paused.",
+    "state": "ARVEX is {state}."
+  },
+  "no_reply": "ARVEX didn't answer. Check that Tailscale is on and this phone is paired.",
+  "steps": [
+    {"action": "Text", "how": "Holds the address Import Question. Then Set Variable address."},
+    {"action": "Text", "how": "Holds the token Import Question. Then Set Variable token."},
+    {"action": "Get Contents of URL", "how": "The request above: GET the url with the Authorization header."},
+    {"action": "Get Dictionary Value", "how": "state in Contents of URL."},
+    {"action": "If", "how": "Dictionary Value has no value: Speak Text with no_reply, then Stop This Shortcut."},
+    {"action": "Get Dictionary Value", "how": "paused in Contents of URL."},
+    {"action": "If", "how": "paused is true (Number 1 or the word true): Speak Text speak.paused. Otherwise: Speak Text speak.state with state put in."}
+  ]
+}

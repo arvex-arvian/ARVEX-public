@@ -1,0 +1,249 @@
+# Give an issue or PR to one role by adding a "role: <name>" label, for example
+# "role: prototyper" or "role: conversation-designer". Useful for the roles that are not
+# part of the office pipeline. Only the repository owner can trigger it, except that the queue bot may
+# give a growth role on an Earning ticket (the office manager's growth hand-over, #1197).
+name: Role on label
+
+on:
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [labeled]
+
+env:
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+
+jobs:
+  # An approver asked by label on a PR whose head no CI ran on (pushes made with the office's token
+  # start none) would wait for nothing, so start CI first, in a job of its own: the Claude role
+  # below never holds a token that can start workflows.
+  start-ci:
+    if: |
+      github.event.pull_request && github.event.sender.login == (vars.OFFICE_OWNER || github.repository_owner) &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["role: approver", "role:approver"]'), github.event.label.name)
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    permissions: { contents: read, actions: write, checks: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: .github/actions }
+      # Skipped on the PR that adds this action, before it is on main.
+      - if: hashFiles('.office/.github/actions/start-ci/action.yml') != ''
+        uses: ./.office/.github/actions/start-ci
+        with:
+          branch: ${{ github.event.pull_request.head.ref }}
+          sha: ${{ github.event.pull_request.head.sha }}
+
+  role:
+    needs: start-ci
+    # !cancelled(): start-ci is skipped for every other label and for issues.
+    # Dilshan can give any role. The queue bot (the office manager's growth hand-over, #1197) can only give a growth
+    # role, only on an issue (never a PR), and only in a milestone listed in OFFICE_BOT_QUEUE_MILESTONES (comma
+    # separated), the same rule as the bot's office-queue (queue_counts() in the office manager). Open or closed
+    # both count: the hand-over also labels Earning tickets closed in the last 14 days, without reopening them.
+    if: >-
+      ${{ !cancelled() && startsWith(github.event.label.name, 'role:') && (
+      github.event.sender.login == (vars.OFFICE_OWNER || github.repository_owner) ||
+      (vars.OFFICE_QUEUE_BOT != '' && github.event.sender.login == vars.OFFICE_QUEUE_BOT &&
+      github.event_name == 'issues' && !github.event.issue.pull_request &&
+      contains(fromJSON('["role: head-of-growth", "role: marketing-manager", "role: content-creator", "role: copywriter", "role: seo-listing-specialist", "role: sales-proposal-writer", "role: customer-success", "role: finance-pricing-analyst"]'), github.event.label.name) &&
+      vars.OFFICE_BOT_QUEUE_MILESTONES != '' && github.event.issue.milestone.title != '' &&
+      (contains(format(',{0},', vars.OFFICE_BOT_QUEUE_MILESTONES), format(',{0},', github.event.issue.milestone.title)) ||
+      contains(format(',{0},', vars.OFFICE_BOT_QUEUE_MILESTONES), format(', {0},', github.event.issue.milestone.title))))) }}
+    # The approver on a PR shares one queue per PR with the review desk's approver (office-review.yml),
+    # so a second request waits for the first verdict and then finds it (#498). On our own Gitea (#123) every
+    # role queues per issue or PR too, so taking a label off and on again can't start two runs at once (the
+    # second then finds the first review of that commit and stops). On GitHub other roles don't queue.
+    concurrency:
+      group: >-
+        ${{ github.event.pull_request && contains(fromJSON('["role: approver", "role:approver"]'), github.event.label.name)
+        && format('approver-{0}', github.event.pull_request.number)
+        || github.server_url != 'https://github.com' && format('role-{0}-{1}', github.event.label.name, github.event.issue.number || github.event.pull_request.number)
+        || format('role-{0}', github.run_id) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: write, pull-requests: write, issues: write, checks: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      LABEL: ${{ github.event.label.name }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - id: role
+        run: |
+          role="${LABEL#role:}"
+          role="${role// /}"
+          echo "name=$role" >> "$GITHUB_OUTPUT"
+      # On a PR, check out its head commit itself, so a reviewer sees exactly the code it names.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request && format('refs/pull/{0}/head', github.event.pull_request.number) || '' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      - id: sha
+        run: echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Reviewers need ruff and pytest to check the code they were given. The approver reads CI's
+      # result instead (#503), and so does every reviewer on our own Gitea (#123).
+      - id: reviewer
+        env:
+          ROLE: ${{ steps.role.outputs.name }}
+        run: |
+          case "$ROLE" in
+            code-reviewer|security-reviewer|qa-tester|mobile-qa-tester|approver) echo "is=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "is=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          # Who follows the opus label (#1217): the roles that plan and build a ticket.
+          case "$ROLE" in
+            product-manager|solution-architect|ui-designer|conversation-designer|*-developer|*-engineer) echo "builds=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "builds=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.role.outputs.name != 'approver' && !(github.server_url != 'https://github.com' && steps.reviewer.outputs.is == 'true')
+        with: { python-version: "3.12" }
+      # Wheels only, so installing doesn't run build scripts. The checks still run the PR's code with
+      # this job's token, so only label PRs whose code you have read.
+      - name: Install dependencies
+        if: steps.role.outputs.name != 'approver' && !(github.server_url != 'https://github.com' && steps.reviewer.outputs.is == 'true')
+        run: |
+          pip install ruff pytest
+          req=""
+          if [ -f requirements-dev.txt ]; then req=requirements-dev.txt
+          elif [ -f requirements.txt ]; then req=requirements.txt; fi
+          if [ -n "$req" ]; then
+            pip install --only-binary=:all: -r "$req" || echo "::warning::Could not install $req"
+          fi
+      # A reviewer asked again on a PR it already reviewed only looks at the new commits.
+      - id: since
+        if: github.event.pull_request && contains(fromJSON('["code-reviewer","security-reviewer","qa-tester","mobile-qa-tester","approver"]'), steps.role.outputs.name)
+        uses: ./.office/.github/actions/review-since
+        with:
+          role: ${{ steps.role.outputs.name }}
+          number: ${{ env.NUMBER }}
+          head: ${{ steps.sha.outputs.head }}
+          # New commits on risky paths get a fresh full security review (#457).
+          full_if_risky: ${{ steps.role.outputs.name == 'security-reviewer' }}
+      # A commit that is already approved stays approved: no second Claude run on the same head
+      # (#498), for example when the desk and a "role: approver" label both ask. A CHANGES
+      # REQUESTED is looked at again, since asking again is how a blocker gets cleared.
+      - id: existing
+        if: github.event.pull_request && steps.role.outputs.name == 'approver'
+        env:
+          HEAD_SHA: ${{ steps.sha.outputs.head }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --paginate > "$RUNNER_TEMP/comments.json" ||
+            echo "[]" > "$RUNNER_TEMP/comments.json"
+          # Before this script is on main (or if it fails), the approver just runs as usual.
+          result=$(python3 -I .office/scripts/approver_shortcut.py --head "$HEAD_SHA" --comments "$RUNNER_TEMP/comments.json") ||
+            result='{"found": false, "approve": false, "reason": "could not check for an earlier verdict"}'
+          echo "$(jq -r .reason <<<"$result")"
+          echo "found=$(jq -r .found <<<"$result")" >> "$GITHUB_OUTPUT"
+          echo "approve=$(jq -r .approve <<<"$result")" >> "$GITHUB_OUTPUT"
+      - name: Keep the approval this commit already has
+        if: steps.existing.outputs.found == 'true'
+        env:
+          APPROVE: ${{ steps.existing.outputs.approve }}
+        run: |
+          if [ "$APPROVE" = "true" ]; then
+            gh pr edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label ready-to-merge --remove-label changes-requested
+          else
+            gh pr edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label changes-requested --remove-label ready-to-merge
+          fi
+      # Skipped on the PR that adds this action, before it is on main; the approver then reads CI itself.
+      - id: ci
+        if: github.event.pull_request && steps.role.outputs.name == 'approver' && steps.existing.outputs.found != 'true' && hashFiles('.office/.github/actions/ci-result/action.yml') != ''
+        uses: ./.office/.github/actions/ci-result
+        with:
+          sha: ${{ steps.sha.outputs.head }}
+          # Gitea has one runner slot (#123): waiting here would hold the slot CI needs, so read CI once.
+          wait_seconds: ${{ github.server_url != 'https://github.com' && '0' || '900' }}
+      # Only main was merged in since the last APPROVE and the PR's own change is identical: keep the
+      # approval for this commit without a Claude run (#501). CI must be green on it, since the gate
+      # doesn't check CI. Anything else (a real conflict resolution, any other commit, or a PR a person
+      # marked changes-requested) gets a review.
+      - id: carry
+        if: >-
+          github.event.pull_request && steps.role.outputs.name == 'approver' && steps.existing.outputs.found != 'true' &&
+          steps.ci.outputs.state == 'green' && !contains(github.event.pull_request.labels.*.name, 'changes-requested')
+        env:
+          HEAD_SHA: ${{ steps.sha.outputs.head }}
+          BASE: origin/${{ github.event.repository.default_branch }}
+          CI_SUMMARY: ${{ steps.ci.outputs.summary }}
+        run: |
+          result=$(python3 -I .office/scripts/approver_shortcut.py --head "$HEAD_SHA" --comments "$RUNNER_TEMP/comments.json" \
+            --carry-base "$BASE" --comment-file "$RUNNER_TEMP/carried.md" --ci "$CI_SUMMARY") ||
+            result='{"found": false, "reason": "could not check for an approval to carry forward"}'
+          echo "$(jq -r .reason <<<"$result")"
+          if [ "$(jq -r .found <<<"$result")" != true ]; then echo "found=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/carried.md"
+          gh pr edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label ready-to-merge --remove-label changes-requested
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      # The approver on a PR runs on the cheaper model unless the PR is risky, the security reviewer
+      # flagged it (#502) or it is for an opus ticket (#1217).
+      - id: model
+        if: github.event.pull_request && steps.role.outputs.name == 'approver' && steps.existing.outputs.found != 'true' && steps.carry.outputs.found != 'true'
+        uses: ./.office/.github/actions/approver-model
+        with:
+          number: ${{ env.NUMBER }}
+          recheck: ${{ steps.since.outputs.cheap_recheck }}
+      # On our own Gitea (#123, Dilshan's usage rules), no Claude run that can't change anything: a reviewer
+      # that already reviewed this commit, or an approver while CI hasn't finished (it could only block).
+      - id: skip
+        env:
+          ROLE: ${{ steps.role.outputs.name }}
+          SAME: ${{ steps.since.outputs.same }}
+          APPROVER_WAITS: ${{ steps.role.outputs.name == 'approver' && (steps.ci.outputs.state == 'pending' || steps.ci.outputs.state == 'missing') }}
+          CI_SUMMARY: ${{ steps.ci.outputs.summary }}
+        run: |
+          skip=false
+          if [ "$GITHUB_SERVER_URL" != https://github.com ]; then
+            if [ "$SAME" = true ]; then
+              skip=true; echo "::notice::The $ROLE already reviewed this commit; push a change for a new review."
+            elif [ "$APPROVER_WAITS" = true ]; then
+              skip=true; echo "::notice::$CI_SUMMARY Add the label again once CI has finished."
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - uses: ./.office/.github/actions/role
+        if: steps.existing.outputs.found != 'true' && steps.carry.outputs.found != 'true' && steps.skip.outputs.skip != 'true'
+        env:
+          # The role action picks the approver's model from OFFICE_STRONG_MODEL.
+          OFFICE_STRONG_MODEL: ${{ steps.model.outputs.model || env.OFFICE_STRONG_MODEL }}
+        with:
+          role: ${{ steps.role.outputs.name }}
+          ticket: ${{ steps.reviewer.outputs.builds == 'true' && env.NUMBER || '' }}
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Edit,Write,WebSearch,WebFetch,Bash(git:*),Bash(python -m pytest:*),Bash(ruff:*),Bash(pip install -r:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh pr create:*)"
+          max_turns: "40"
+          task: |
+            You were assigned #${{ env.NUMBER }}. Read it with gh issue view ${{ env.NUMBER }} --comments.
+            If it is a pull request, the checkout holds its head commit ${{ steps.sha.outputs.head }}; a reviewer
+            (code reviewer, security reviewer, QA tester or approver) starts its comment with the heading
+            "### <your role>" and puts the line "Reviewed: ${{ steps.sha.outputs.head }}" right under it.
+            ${{ steps.since.outputs.note }}
+            ${{ github.server_url != 'https://github.com' && steps.reviewer.outputs.is == 'true' && steps.role.outputs.name != 'approver' && format('Don''t run the tests, ruff or any other check yourself: CI runs them on every commit. Read its result with gh pr checks {0}.', env.NUMBER) || '' }}
+            ${{ steps.role.outputs.name == 'approver' && format('{0} As the approver, read CI''s result instead of running the checks yourself: anything but a pass blocks an APPROVE.', steps.ci.outputs.summary || format('Run gh pr checks {0} for CI''s result.', env.NUMBER)) || '' }}
+            Do the part of it that belongs to your role.
+            If your work is written advice (research, a plan, copy ideas, a report), post it as one comment on #${{ env.NUMBER }}.
+            If it means changing files, create a branch named role/${{ steps.role.outputs.name }}-${{ env.NUMBER }},
+            commit, push, open a PR with gh pr create that mentions #${{ env.NUMBER }}, and comment the PR link on #${{ env.NUMBER }}.

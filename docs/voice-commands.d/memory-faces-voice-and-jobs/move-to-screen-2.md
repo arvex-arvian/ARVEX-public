@@ -1,0 +1,1 @@
+| "move to screen 2", "put your face on screen 4", "go to monitor three" | Closes ARVEX's windows and opens the face on that screen (numbered like Windows Settings), with the side screens around it. Remembered in `data/screens.json`, so ARVEX starts there next time. "I'm already on screen 2." / "I only see screens 1 to 4." |

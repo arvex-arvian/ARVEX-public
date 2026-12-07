@@ -1,0 +1,48 @@
+name: Approver model
+description: >-
+  Pick the approver's model for one PR: the strong one for opus tickets, risky paths and a security
+  Must fix, the cheaper one otherwise (scripts/approver_model.py). Comes from the default branch, next
+  to scripts/ in the same checkout. Needs gh and GH_TOKEN, and reads OFFICE_MODEL and OFFICE_STRONG_MODEL.
+
+inputs:
+  number:
+    description: The pull request
+    required: true
+  recheck:
+    description: '"true" for a re-check of fix commits that touch no risky path'
+    default: "false"
+
+outputs:
+  model:
+    description: The model the approver should run on; pass it to the role action as OFFICE_STRONG_MODEL
+    value: ${{ steps.pick.outputs.model }}
+
+runs:
+  using: composite
+  steps:
+    - id: pick
+      shell: bash
+      env:
+        NUMBER: ${{ inputs.number }}
+        RECHECK: ${{ inputs.recheck }}
+      run: |
+        strong="${OFFICE_STRONG_MODEL:-claude-opus-5-5}"
+        cheap="${OFFICE_MODEL:-claude-sonnet-5-5}"
+        office="$GITHUB_ACTION_PATH/../../.."
+        gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --paginate \
+          -q '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt" || : > "$RUNNER_TEMP/files.txt"
+        set -o pipefail
+        gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --paginate |
+          jq -rs 'add // [] | [.[] | select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))) | select(.body | startswith("### security-reviewer"))] | last | .body // ""' \
+          > "$RUNNER_TEMP/security.md" || echo "Must fix: the security comments could not be read" > "$RUNNER_TEMP/security.md"
+        # A ticket that can't be read counts as an opus one: the merge gate stays on the strong model.
+        opus=$(python3 -I "$office/.github/actions/role/office_model.py" --opus-ticket "$NUMBER") || opus=true
+        pick=$(python3 -I "$office/scripts/approver_model.py" --opus "$opus" --security-comment "$RUNNER_TEMP/security.md" < "$RUNNER_TEMP/files.txt") || pick="strong the check failed"
+        # A re-check of fix commits that touch no risky path uses the cheaper model too, unless the
+        # security reviewer flagged a Must fix or the PR is for an opus ticket.
+        if [ "$RECHECK" = true ] && [[ "$pick" == "strong it touches"* ]]; then
+          pick="cheap a re-check of new commits that touch no risky path"
+        fi
+        if [ "${pick%% *}" = cheap ]; then model=$cheap; else model=$strong; fi
+        echo "The approver's pick is $model: ${pick#* }."
+        echo "model=$model" >> "$GITHUB_OUTPUT"

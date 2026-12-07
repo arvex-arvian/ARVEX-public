@@ -1,0 +1,13 @@
+{
+  "42": [
+    {"user": {"login": "sam"}, "state": "CHANGES_REQUESTED"},
+    {"user": {"login": "sam"}, "state": "APPROVED"}
+  ],
+  "45": [
+    {"user": {"login": "sam"}, "state": "APPROVED"},
+    {"user": {"login": "kim"}, "state": "CHANGES_REQUESTED"}
+  ],
+  "46": [
+    {"user": {"login": "kim"}, "state": "COMMENTED"}
+  ]
+}

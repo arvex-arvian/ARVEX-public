@@ -1,0 +1,1 @@
+| feature | "file a feature request", "new feature a dark mode", "add a feature for weather alerts" | "make a feature for a dark mode", "put a feature ticket machan", "add a feature no, for reminders" | yes | #274, #779 |

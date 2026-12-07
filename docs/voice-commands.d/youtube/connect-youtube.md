@@ -1,0 +1,1 @@
+| "connect YouTube" (also "link YouTube", "sign in to YouTube") | Opens Google's sign-in in your browser once. Click Allow, and ARVEX tells you when it is connected. Only at the PC: from the phone it says "Do that at the PC, please." |

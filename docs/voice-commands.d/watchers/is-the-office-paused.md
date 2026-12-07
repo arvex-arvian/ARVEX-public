@@ -1,0 +1,1 @@
+| "is the office paused?" / "is the office running?" | On purpose it reads up to two titles of tickets being built aloud (anything that looks like a secret is dropped): "The office is running. Building the owner lock; 2 in review, 5 PRs open." Paused: "The office is paused, still finishing the owner lock; 2 in review." or "The office is paused and nothing is being built." |

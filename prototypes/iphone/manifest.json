@@ -1,0 +1,8 @@
+{
+  "name": "ARVEX spike",
+  "short_name": "ARVEX",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

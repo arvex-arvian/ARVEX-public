@@ -1,0 +1,184 @@
+<title>ARVEX Air Control</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: hologram console. A short "what the reel shows" strip, then three option bays, each with a live mini desk demo. */
+:root{
+  --bg:#060b10; --panel:#0c1620; --line:#173040; --fg:#d7eef5; --mute:#7f9dab;
+  --holo:#43e0ff; --warm:#ffb347; --pick:#7dffb0;
+  --display:"Chakra Petch",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(28px,5vw,42px);letter-spacing:.02em;margin:0;text-wrap:balance}
+h1 span{color:var(--holo)}
+.lede{color:var(--mute);max-width:65ch;margin:6px 0 0}
+.reel{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:16px}
+.reel .tag{font-family:var(--mono);font-size:12px;color:var(--holo);letter-spacing:.08em;text-transform:uppercase}
+.reel p{margin:4px 0 0;max-width:70ch}
+.reel .pill{font-family:var(--mono);font-size:12px;border:1px solid var(--line);padding:4px 8px;border-radius:3px;color:var(--mute);white-space:nowrap}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.opt{border:1px solid var(--line);border-radius:6px;background:var(--panel);display:grid;grid-template-rows:auto auto 1fr;overflow:hidden;min-width:0}
+.opt.rec{border-color:var(--pick)}
+.opt canvas{display:block;width:100%;aspect-ratio:16/10;background:#03070b}
+.opt .head{padding:14px 16px 0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.opt h2{font-family:var(--display);font-size:20px;margin:0;font-weight:600}
+.badge{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--bg);background:var(--pick);padding:2px 7px;border-radius:3px;white-space:nowrap}
+.body{padding:8px 16px 16px;display:grid;gap:10px;align-content:start}
+.body p{margin:0}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+dt{font-family:var(--mono);font-size:12px;color:var(--holo);padding-top:2px}
+dd{margin:0;color:var(--fg)}
+.note{color:var(--mute);font-size:14px}
+.foot{border-top:1px solid var(--line);padding-top:16px;color:var(--mute);font-size:14px;max-width:75ch}
+@media (max-width:860px){.opts{grid-template-columns:1fr}.reel{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){canvas{opacity:.9}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>ARVEX <span>Air Control</span></h1>
+    <p class="lede">Move the mouse and throw windows between your screens without touching the mouse. Three ways ARVEX could do it. Each box below plays a loop of how it would look.</p>
+  </header>
+
+  <section class="reel" aria-label="What the reel shows">
+    <span class="pill">Reel · 15.7 s · @puru_sk_</span>
+    <div>
+      <div class="tag">What the reel shows</div>
+      <p>A man waves his hand in the air with an Apple Watch on. The mouse follows his wrist. He grabs an App Store window on the big monitor and flicks it down, and it jumps onto the laptop screen. Two taps of the fingers is a click, three is a right-click. It's his own app called "Airmy" and it isn't released yet.</p>
+    </div>
+  </section>
+
+  <section class="opts">
+    <article class="opt rec">
+      <canvas id="cA" width="640" height="400" aria-label="Animation: hand in front of webcam moves a cursor and flicks a window to the laptop"></canvas>
+      <div class="head"><h2>A · Hand in the air</h2><span class="badge">Recommended</span></div>
+      <div class="body">
+        <p>The laptop webcam watches your hand. A glowing ARVEX dot follows your finger. Pinch to click. Pinch, hold and flick to throw a window to the other screen.</p>
+        <dl><dt>Needs</dt><dd>Nothing new. Uses the webcam you have.</dd><dt>Cost</dt><dd>Free (MediaPipe hand tracking runs on the laptop)</dd><dt>Build</dt><dd>About 3 small tickets</dd></dl>
+        <p class="note">Most "Iron Man". Needs OK light on your hand.</p>
+      </div>
+    </article>
+
+    <article class="opt">
+      <canvas id="cB" width="640" height="400" aria-label="Animation: tilting a phone moves the cursor and a flick throws the window"></canvas>
+      <div class="head"><h2>B · Phone as air mouse</h2></div>
+      <div class="body">
+        <p>Open an ARVEX page on your phone. Tilt the phone to move the mouse, tap the phone screen to click, flick the phone down to throw a window. This is the closest to the reel, with your phone in place of the watch.</p>
+        <dl><dt>Needs</dt><dd>Your phone with Tailscale on</dd><dt>Cost</dt><dd>Free</dd><dt>Build</dt><dd>About 3 small tickets</dd></dl>
+        <p class="note">Very steady, works in the dark. You hold the phone.</p>
+      </div>
+    </article>
+
+    <article class="opt">
+      <canvas id="cC" width="640" height="400" aria-label="Animation: a voice command sends the window flying to the laptop with a particle trail"></canvas>
+      <div class="head"><h2>C · Say it</h2></div>
+      <div class="body">
+        <p>Say "ARVEX, move this to the laptop" and the window flies across in a stream of ARVEX particles. Also "snap left", "make it full screen", "bring Chrome here".</p>
+        <dl><dt>Needs</dt><dd>Nothing new. Uses ARVEX's voice.</dd><dt>Cost</dt><dd>Free</dd><dt>Build</dt><dd>About 2 small tickets</dd></dl>
+        <p class="note">Simplest and most reliable. No mouse moving, windows only.</p>
+      </div>
+    </article>
+  </section>
+
+  <p class="foot">This goes into ARVEX itself (it controls your Windows desktop), not HQ. My pick is A, with C added on for free because ARVEX already listens to you. Tell me A, B, C, or a mix, and I'll start building after your OK.</p>
+</div>
+
+<script>
+(function(){
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HOLO='#43e0ff',WARM='#ffb347',MUTE='#7f9dab',LINE='#1d3a4c';
+function desk(ctx,W,H){
+  ctx.fillStyle='#03070b';ctx.fillRect(0,0,W,H);
+  // monitor
+  const M={x:110,y:40,w:420,h:200};
+  ctx.strokeStyle=LINE;ctx.lineWidth=3;ctx.fillStyle='#08131b';
+  ctx.fillRect(M.x,M.y,M.w,M.h);ctx.strokeRect(M.x,M.y,M.w,M.h);
+  ctx.fillStyle=LINE;ctx.fillRect(310,240,20,30);
+  // laptop
+  const L={x:200,y:290,w:240,h:90};
+  ctx.fillStyle='#08131b';ctx.fillRect(L.x,L.y,L.w,L.h);ctx.strokeRect(L.x,L.y,L.w,L.h);
+  ctx.fillStyle=LINE;ctx.fillRect(L.x-20,L.y+L.h,L.w+40,6);
+  ctx.fillStyle=MUTE;ctx.font='12px "IBM Plex Mono",monospace';
+  ctx.fillText('MONITOR',M.x+8,M.y+18);ctx.fillText('LAPTOP',L.x+8,L.y+16);
+  return {M,L};
+}
+function win(ctx,x,y,w,h,glow){
+  ctx.save();if(glow){ctx.shadowColor=HOLO;ctx.shadowBlur=18;}
+  ctx.fillStyle='#12303f';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle='#1c4a60';ctx.fillRect(x,y,w,12);
+  ctx.fillStyle='#2b6f8a';ctx.fillRect(x+8,y+20,w*0.45,h*0.35);
+  ctx.fillStyle='#22566d';ctx.fillRect(x+w*0.55,y+20,w*0.38,h*0.35);
+  ctx.restore();
+}
+function lerp(a,b,t){return a+(b-a)*t}
+function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+const trails={A:[],B:[],C:[]};
+function dot(ctx,x,y,r,c){ctx.save();ctx.shadowColor=c;ctx.shadowBlur=14;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();}
+function caption(ctx,W,H,t){ctx.fillStyle='rgba(3,7,11,.75)';ctx.fillRect(0,H-0,0,0);ctx.fillStyle='#d7eef5';ctx.font='600 15px "Chakra Petch",sans-serif';ctx.fillText(t,14,H-12);}
+// shared window path: on monitor -> laptop
+const ww=150,wh=86;
+function winPos(p,M,L){
+  const a={x:M.x+60,y:M.y+50},b={x:L.x+45,y:L.y+6};
+  if(p<.45) return {x:a.x+Math.sin(p*14)*0,y:a.y,s:1};
+  if(p<.7){const t=ease((p-.45)/.25);return {x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),s:lerp(1,.55,t)};}
+  return {x:b.x,y:b.y,s:.55};
+}
+function drawA(ctx,W,H,p){
+  const {M,L}=desk(ctx,W,H);const w=winPos(p,M,L);
+  win(ctx,w.x,w.y,ww*w.s,wh*w.s,p>.4&&p<.72);
+  // webcam
+  ctx.fillStyle=HOLO;ctx.beginPath();ctx.arc(L.x+L.w/2,L.y-4,3,0,7);ctx.fill();
+  // hand cursor
+  let cx,cy;
+  if(p<.35){const t=ease(p/.35);cx=lerp(480,w.x+70,t);cy=lerp(200,w.y+30,t);}else{cx=w.x+70*w.s;cy=w.y+30*w.s;}
+  trails.A.push([cx,cy]);if(trails.A.length>18)trails.A.shift();
+  trails.A.forEach((q,i)=>{ctx.globalAlpha=i/18*.6;dot(ctx,q[0],q[1],2+i/6,HOLO);});ctx.globalAlpha=1;
+  const pinch=p>.38&&p<.72;
+  dot(ctx,cx,cy,pinch?5:8,HOLO);
+  if(pinch){ctx.strokeStyle=HOLO;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,14+Math.sin(p*60)*2,0,7);ctx.stroke();}
+  // hand glyph (simple): palm + two fingers
+  ctx.save();ctx.translate(cx+40,cy+46);ctx.strokeStyle='rgba(215,238,245,.55)';ctx.lineWidth=3;ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(0,0,14,0,7);ctx.stroke();
+  const g=pinch?6:18;ctx.beginPath();ctx.moveTo(-6,-12);ctx.lineTo(-6-g*.3,-12-g);ctx.moveTo(8,-10);ctx.lineTo(8+g*.4,-10-g*.8);ctx.stroke();ctx.restore();
+  caption(ctx,W,H,p<.38?'point to move':p<.72?'pinch + flick down':'dropped on laptop');
+}
+function drawB(ctx,W,H,p){
+  const {M,L}=desk(ctx,W,H);const w=winPos(p,M,L);
+  win(ctx,w.x,w.y,ww*w.s,wh*w.s,p>.4&&p<.72);
+  let cx,cy;
+  if(p<.35){const t=ease(p/.35);cx=lerp(480,w.x+70,t);cy=lerp(200,w.y+30,t);}else{cx=w.x+70*w.s;cy=w.y+30*w.s;}
+  // arrow cursor
+  ctx.fillStyle=WARM;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+12,cy+12);ctx.lineTo(cx+5,cy+12);ctx.lineTo(cx,cy+18);ctx.closePath();ctx.fill();
+  // phone at right
+  const tilt=p<.35?Math.sin(p*18)*.25:p<.72?.5*Math.sin((p-.35)*9):0;
+  ctx.save();ctx.translate(585,300);ctx.rotate(tilt);
+  ctx.fillStyle='#0c1620';ctx.strokeStyle=WARM;ctx.lineWidth=2;ctx.fillRect(-18,-34,36,68);ctx.strokeRect(-18,-34,36,68);
+  ctx.fillStyle=WARM;ctx.font='9px "IBM Plex Mono",monospace';ctx.fillText('TAP',-9,4);
+  if(p>.36&&p<.42){ctx.globalAlpha=.6;ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();}
+  ctx.restore();ctx.globalAlpha=1;
+  caption(ctx,W,H,p<.36?'tilt phone to move':p<.72?'tap, then flick phone down':'dropped on laptop');
+}
+let parts=[];
+function drawC(ctx,W,H,p){
+  const {M,L}=desk(ctx,W,H);
+  const a={x:M.x+60,y:M.y+50},b={x:L.x+45,y:L.y+6};
+  let x=a.x,y=a.y,s=1,fly=false;
+  if(p>.4&&p<.7){const t=ease((p-.4)/.3);x=lerp(a.x,b.x,t);y=lerp(a.y,b.y,t);s=lerp(1,.55,t);fly=true;}else if(p>=.7){x=b.x;y=b.y;s=.55;}
+  if(fly&&!reduce)for(let i=0;i<6;i++)parts.push({x:x+Math.random()*ww*s,y:y+Math.random()*wh*s,vx:(Math.random()-.5)*1.5,vy:-Math.random()*1.5,l:1});
+  parts.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.l-=.03;});parts=parts.filter(q=>q.l>0);
+  parts.forEach(q=>{ctx.globalAlpha=q.l;ctx.fillStyle=HOLO;ctx.fillRect(q.x,q.y,2,2);});ctx.globalAlpha=1;
+  ctx.globalAlpha=fly?.6:1;win(ctx,x,y,ww*s,wh*s,fly);ctx.globalAlpha=1;
+  // voice bubble + wave
+  if(p<.42){ctx.fillStyle='rgba(67,224,255,.12)';ctx.strokeStyle=HOLO;ctx.lineWidth=1;ctx.fillRect(330,70,190,40);ctx.strokeRect(330,70,190,40);
+    ctx.fillStyle='#d7eef5';ctx.font='13px "IBM Plex Sans",sans-serif';ctx.fillText('"ARVEX, move this',342,87);ctx.fillText(' to the laptop"',342,103);}
+  ctx.strokeStyle=HOLO;ctx.lineWidth=2;ctx.beginPath();
+  for(let i=0;i<80;i++){const xx=520+i,amp=p<.42?10*Math.sin(i*.4+p*80)*Math.sin(i/80*3.14):1;ctx.lineTo(xx,320+amp);}ctx.stroke();
+  caption(ctx,W,H,p<.42?'you say it':p<.7?'window flies in particles':'done');
+}
+const cs=[['cA',drawA,4200],['cB',drawB,4200],['cC',drawC,4200]].map(([id,f,d])=>{const c=document.getElementById(id);return {ctx:c.getContext('2d'),W:c.width,H:c.height,f,d};});
+function frame(ts){cs.forEach(c=>{const p=reduce?.55:(ts%c.d)/c.d;c.f(c.ctx,c.W,c.H,p);});if(!reduce)requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+})();
+</script>

@@ -1,0 +1,1 @@
+| "notes local only on" / "off", "make notes local only", "keep this meeting local" | Local only: the transcript never goes to Claude and the summary is a rough list. Works before or during a meeting |

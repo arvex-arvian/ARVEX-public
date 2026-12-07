@@ -1,0 +1,17 @@
+# Copy to permissions.toml (git-ignored) to tighten how ARVEX's tools are treated.
+#
+# Tiers, from loosest to strictest:
+#   safe     runs at once
+#   confirm  needs your yes first
+#   strong   needs your yes with the full phrase
+#   blocked  never runs
+#
+# A tool's built-in tier is the floor: this file can only raise it. Lower entries are
+# ignored with a warning. Unknown tools or tiers are ignored, and a file that cannot be
+# read means the built-in tiers apply.
+#
+# To switch a tool off entirely, leave it out of ARVEX_TOOLS_ENABLED in .env.
+
+[tools]
+# open_app = "confirm"
+# run_command = "blocked"

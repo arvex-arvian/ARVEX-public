@@ -1,0 +1,1 @@
+| "use your own voice for Shorts", "use the Edge voice for Shorts", "use Ryan for Shorts", "Shorts in your own voice" | Picks the voice for the next Short voiceovers: the one Edge take (the default), or ARVEX's own voice first. Kept across restarts. ARVEX's live voice doesn't change ("use your own voice" on its own still switches that) |

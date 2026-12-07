@@ -1,0 +1,1 @@
+| "turn off quick listening", "turn quick listening back on" | Quick listening ends your turn once your words stop changing, so a fan or game noise doesn't keep ARVEX waiting. Turn it off if it ever cuts you off: ARVEX then waits for a proper pause. Remembered after a restart. `ARVEX_QUICK_LISTENING=off` turns it off for good |

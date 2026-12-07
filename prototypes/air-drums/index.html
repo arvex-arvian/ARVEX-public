@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air Drums</title>
+<style>
+:root{--bg:#07090f;--fg:#e8f0ff;--a:#3df5ff;--b:#ff4fd8}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;overflow:hidden}
+#stage{position:relative;width:100vw;height:100vh}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.55}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#bar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;z-index:3;flex-wrap:wrap}
+button{background:#12192b;color:var(--fg);border:1px solid #2b3a5c;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
+button.primary{background:var(--a);color:#001015;border:0;font-weight:700}
+#msg{font-size:13px;opacity:.8}
+</style></head><body>
+<div id="stage">
+<video id="v" playsinline muted></video>
+<canvas id="c"></canvas>
+<div id="bar"><button class="primary" id="go">Start camera</button><button id="mute">Sound: on</button><span id="msg">No camera? Click the pads or press keys A S D F G H. R records, L loops.</span></div>
+</div>
+<script src="sound.js"></script>
+<script src="looper.js"></script>
+<script type="module">
+// Air Drums: original webcam hand-tracking drum kit. Index fingertips are the sticks.
+// Hit = fingertip moving down fast while inside a pad. Pads can also be clicked / keyed.
+const PADS=[
+ {n:'Hi-hat',k:'a',x:.13,y:.50,r:.075,c:'#3df5ff',t:'hat',kind:'hat'},
+ {n:'Crash', k:'s',x:.24,y:.24,r:.09,c:'#ffd23d',t:'crash',kind:'cym',cs:1.0},
+ {n:'Snare', k:'d',x:.34,y:.66,r:.085,c:'#ff4fd8',t:'snare',kind:'drum',col:'#e9e6df',w:1.0},
+ {n:'Tom 1', k:'f',x:.44,y:.40,r:.075,c:'#7dff6b',t:'tom',f:220,kind:'drum',col:'#b3202c',w:.85},
+ {n:'Tom 2', k:'g',x:.57,y:.40,r:.075,c:'#ff8c3d',t:'tom',f:165,kind:'drum',col:'#b3202c',w:.9},
+ {n:'Ride',  k:'k',x:.76,y:.27,r:.095,c:'#ffe27a',t:'ride',kind:'cym',cs:1.1},
+ {n:'Floor', k:'h',x:.74,y:.64,r:.095,c:'#9d7bff',t:'tom',f:110,kind:'drum',col:'#b3202c',w:1.25},
+ {n:'Kick',  k:'j',x:.505,y:.76,r:.115,c:'#ff4d4d',t:'kick',kind:'kick'},
+];
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),vid=document.getElementById('v'),msg=document.getElementById('msg');
+let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}rs();addEventListener('resize',rs);
+const play=(p,v=1)=>window.drumSound.play(p,v); // the sound lives in sound.js (#1278)
+const PADBYNAME=Object.fromEntries(PADS.map(p=>[p.n,p]));
+// Hit effects: all drawing only, hit areas never move. Every effect scales with velocity v (0..1).
+const rm=matchMedia('(prefers-reduced-motion: reduce)');
+const hits={},swing={},rings=[],MAXRINGS=24,RING_MS=450,SHAKE_MS=200,FLASH_MS=150,TRAIL_MS=150,TRAIL_N=32;
+const SW_W0=19,SW_C=8,SW_IMPULSE=3.6; // cymbal pendulum: ~3 Hz, damped to <2% in 1 s
+for(const p of PADS)if(p.kind==='cym')swing[p.n]={a:0,w:0};
+function hit(p,v=1){play(p,v);window.drumLoop&&window.drumLoop.note(p,v);const now=performance.now();hits[p.n]={t:now,v};
+ rings.push({x:p.x,y:p.y,c:p.c,r:p.r,t:now,v});if(rings.length>MAXRINGS)rings.shift();
+ const s=swing[p.n];if(s&&!rm.matches)s.w+=v*SW_IMPULSE} // adds speed, never jumps the angle
+function stepSwing(s,dt){for(let i=0;i<4;i++){const h=dt/4;s.w+=(-SW_W0*SW_W0*s.a-SW_C*s.w)*h;s.a+=s.w*h}
+ s.a=Math.max(-.35,Math.min(.35,s.a));if(Math.abs(s.a)<1e-4&&Math.abs(s.w)<1e-3){s.a=0;s.w=0}}
+// pads: click + keys
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='q'){window.drumSound.pedal(true);return}const p=PADS.find(q=>q.k===e.key.toLowerCase());if(p&&!e.repeat)hit(p)});
+addEventListener('keyup',e=>{if(e.key.toLowerCase()==='q')window.drumSound.pedal(false)}); // Q = hi-hat pedal
+cv.addEventListener('pointerdown',e=>{const p=padAt(e.clientX,e.clientY);if(p)hit(p)});
+document.getElementById('mute').onclick=e=>{const d=window.drumSound;d.muted=!d.muted;e.target.textContent='Sound: '+(d.muted?'off':'on')};
+// hand tracking
+let landmarker=null,tips=[],prev={};
+let lastTipN=0;const trails=[];function trailFor(i){return trails[i]||(trails[i]={x:new Float32Array(TRAIL_N),y:new Float32Array(TRAIL_N),t:new Float64Array(TRAIL_N),n:0,h:0})}
+function trailPush(tr,x,y,now){const last=(tr.h+TRAIL_N-1)%TRAIL_N;if(tr.n&&tr.x[last]===x&&tr.y[last]===y)return;
+ tr.x[tr.h]=x;tr.y[tr.h]=y;tr.t[tr.h]=now;tr.h=(tr.h+1)%TRAIL_N;if(tr.n<TRAIL_N)tr.n++}
+function trailDraw(tr,now,m){while(tr.n&&now-tr.t[(tr.h+TRAIL_N-tr.n)%TRAIL_N]>TRAIL_MS)tr.n--;
+ cx.lineCap='round';let px=0,py=0;
+ for(let j=0;j<tr.n;j++){const k=(tr.h+TRAIL_N-tr.n+j)%TRAIL_N,x=tr.x[k]*W,y=tr.y[k]*H;
+  if(j){const f=1-(now-tr.t[k])/TRAIL_MS;cx.strokeStyle='rgba(61,245,255,'+(.55*Math.max(0,f))+')';cx.lineWidth=2+f*m*.008;cx.beginPath();cx.moveTo(px,py);cx.lineTo(x,y);cx.stroke()}
+  px=x;py=y}}
+const LEAN=.55; // default stick lean (rad) when setTips gets no angle
+document.getElementById('go').onclick=async e=>{e.target.disabled=true;msg.textContent='Loading hand tracking…';window.drumSound.context();
+ try{
+  const {HandLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fs=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  landmarker=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});
+  vid.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720}});await vid.play();
+  msg.textContent='Hold both hands up. Index fingers are your sticks. Strike down!';e.target.style.display='none';
+ }catch(err){msg.textContent='Camera/tracking unavailable ('+err.message+'). Pads still work with clicks and keys.';e.target.disabled=false}};
+function track(now){if(window.__demo)return;if(!landmarker||vid.readyState<2){tips=[];return}
+ const r=landmarker.detectForVideo(vid,now);tips=[];
+ (r.landmarks||[]).forEach((lm,i)=>{const p=lm[8];const x=1-p.x,y=p.y; // mirrored
+  const id='h'+i,pv=prev[id];
+  // stick runs from the tip back along the knuckle line (landmark 5), in pixels so the aspect ratio is right
+  const k=lm[5],raw=Math.atan2(-((1-k.x)-x)*W,(k.y-y)*H),ang=pv&&pv.ang!=null&&now-pv.t<250?pv.ang+wrap(raw-pv.ang)*(1-Math.pow(.65,(now-pv.t)/33.3)):raw; // .35 per 33 ms frame, same feel at 30/60 fps; a hand gone 250 ms restarts at the raw angle
+  tips.push({x,y,angle:ang});
+  if(pv){const dt=(now-pv.t)/1000,vy=(y-pv.y)/Math.max(dt,.001);
+   if(vy>1.2&&now-pv.cool>180){const pad=padAt(x*W,y*H,1.15);
+    if(pad){hit(pad,Math.min(1,vy/3));pv.cool=now}}}
+  prev[id]={x,y,ang,t:now,cool:pv?pv.cool:0}})}
+function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a))}
+function ell(x,y,rx,ry,fill,stroke,lw){cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,7);if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.lineWidth=lw||2;cx.strokeStyle=stroke;cx.stroke()}}
+function chrome(x,y,rx,ry,lw){const g=cx.createLinearGradient(x-rx,y,x+rx,y);g.addColorStop(0,'#6d747f');g.addColorStop(.3,'#f4f7fb');g.addColorStop(.55,'#9aa2ad');g.addColorStop(.8,'#eef2f7');g.addColorStop(1,'#5d646f');ell(x,y,rx,ry,null,g,lw)}
+// One shape per piece (x,y centre; rx,ry radii; rot tilt; h shell depth, drums only): the drawn top surface (drum head, cymbal, kick front). Art, hit test and hit glow all use it.
+function shape(p,m){
+ if(p.kind==='kick'){const r=p.r*m*1.75;return{x:p.x*W,y:p.y*H,rx:r,ry:r,rot:0,h:0}}
+ if(p.kind==='drum'){const rx=p.r*m*1.25*p.w,h=rx*.62;return{x:p.x*W,y:p.y*H+h*.2,rx,ry:rx*.42,rot:0,h}}
+ if(p.kind==='cym'){const rx=p.r*m*1.55*p.cs;return{x:p.x*W,y:p.y*H,rx,ry:rx*.2,rot:-.1,h:0}}
+ const rx=p.r*m*1.35,ry=rx*.22; // hi-hat: one ellipse covering both cymbals
+ return{x:p.x*W,y:p.y*H+ry*.1,rx,ry:ry*1.4,rot:0,h:0}}
+function inShape(s,px,py,k=1){const dx=px-s.x,dy=py-s.y,c=Math.cos(s.rot),n=Math.sin(s.rot),u=dx*c+dy*n,v=-dx*n+dy*c;return (u*u)/(s.rx*s.rx)+(v*v)/(s.ry*s.ry)<=k*k}
+// topmost piece under a point: the one drawn last wins, so one hit per click
+// slack k>1 widens every shape (fingertips only; clicks use 1)
+function padAt(px,py,k=1){const m=Math.min(W,H);for(let i=ORDER.length-1;i>=0;i--){const p=PADBYNAME[ORDER[i]];if(inShape(shape(p,m),px,py,k))return p}return null}
+// light comes from the top-left: highlights sit up-left, shadows fall down-right
+function fshadow(x,y,rx,ry){const g=cx.createRadialGradient(x,y,0,x,y,rx);g.addColorStop(0,'rgba(0,0,0,.4)');g.addColorStop(1,'rgba(0,0,0,0)');cx.save();cx.translate(x+rx*.25,y);cx.scale(1,ry/rx);cx.translate(-x,-y);cx.beginPath();cx.arc(x,y,rx,0,7);cx.fillStyle=g;cx.fill();cx.restore()}
+function pole(x1,y1,x2,y2,w){cx.lineCap='round';cx.strokeStyle='#4b525c';cx.lineWidth=w+2;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();
+ cx.strokeStyle='#c9d0da';cx.lineWidth=w;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();
+ cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=Math.max(1,w*.3);cx.beginPath();cx.moveTo(x1-w*.2,y1);cx.lineTo(x2-w*.2,y2);cx.stroke();cx.lineCap='butt'}
+function foot(x,y){cx.fillStyle='#14171c';cx.beginPath();cx.ellipse(x,y,6,3,0,0,7);cx.fill()}
+// tripod stand base: three legs splayed on the floor
+function tripod(x,y,w){fshadow(x,y+w*.15,w*1.3,w*.28);
+ for(const [dx,dy] of [[-w,w*.3],[w,w*.3],[w*.15,w*.5]]){pole(x,y,x+dx,y+dy,3);foot(x+dx,y+dy)}
+ cx.fillStyle='#2a2f37';cx.beginPath();cx.arc(x,y,5,0,7);cx.fill()}
+function drum(p,a,m,f){const s=shape(p,m),rx=s.rx,ry=s.ry,h=s.h,x=s.x,y=s.y,sq=1+a*.04,fl=y+h+H*.12;
+ // legs / stand (tom mounts are drawn by mount())
+ if(p.n==='Floor'){fshadow(x,fl+ry*.4,rx*1.15,ry*.7);
+  for(const d of [-.8,.8,.1]){const bx=x+d*rx,by=d===.1?fl-H*.02:fl;pole(bx,y+h*.7,bx+d*rx*.12,by,4);foot(bx+d*rx*.12,by+2);
+   cx.fillStyle='#8a929d';cx.fillRect(bx-4,y+h*.6,8,6)}}
+ else if(p.t==='snare'){tripod(x,y+h+H*.14,rx*.7);pole(x,y+h,x,y+h+H*.14,4);
+  cx.strokeStyle='#8a929d';cx.lineWidth=3;cx.beginPath();cx.moveTo(x-rx*.55,y+h+ry*.9);cx.lineTo(x,y+h+ry*.5);cx.lineTo(x+rx*.55,y+h+ry*.9);cx.stroke()}
+ // shell
+ const sg=cx.createLinearGradient(x-rx,0,x+rx,0);sg.addColorStop(0,shade(p.col,30));sg.addColorStop(.2,shade(p.col,55));sg.addColorStop(.5,p.col);sg.addColorStop(.8,shade(p.col,-30));sg.addColorStop(1,shade(p.col,-80));
+ cx.beginPath();cx.moveTo(x-rx,y);cx.lineTo(x-rx,y+h);cx.ellipse(x,y+h,rx,ry,0,Math.PI,0,true);cx.lineTo(x+rx,y);cx.closePath();cx.fillStyle=sg;cx.fill();
+ // bottom rim + lugs
+ chrome(x,y+h,rx,ry,3);
+ for(let i=-3;i<=3;i++){const lx=x+i*rx*.30;cx.fillStyle='#d9dee6';cx.fillRect(lx-3,y+ry*Math.sqrt(Math.max(0,1-(i*.3)*(i*.3)))*.95-ry*.1,6,h*.55);cx.fillStyle='#8a929d';cx.fillRect(lx-3,y+h*.3+ry*.5*Math.sqrt(Math.max(0,1-(i*.3)**2)),6,3)}
+ // snare wires under the bottom rim
+ if(p.t==='snare'){cx.strokeStyle='rgba(190,196,205,.9)';cx.lineWidth=1;cx.beginPath();for(let i=-5;i<=5;i++){const wy=y+h+ry*.88*Math.sqrt(1-(i*.14)**2);cx.moveTo(x+i*rx*.14,wy);cx.lineTo(x+i*rx*.14,wy+5)}cx.stroke()}
+ // top head, lit from the top-left
+ const hg=cx.createRadialGradient(x-rx*.3,y-ry*.4,rx*.1,x,y,rx);hg.addColorStop(0,'#ffffff');hg.addColorStop(.7,'#ecebe4');hg.addColorStop(1,'#cfcdc4');
+ ell(x,y,rx*sq,ry*sq,hg);
+ if(f>0)ell(x,y,rx*sq,ry*sq,'rgba(255,255,255,'+f*.8+')');
+ if(a>0){ell(x,y,rx*sq*.85,ry*sq*.85,'rgba('+hex(p.c)+','+(a*.55)+')')}
+ ell(x,y,rx*.38,ry*.38,null,'rgba(0,0,0,.12)',2);
+ chrome(x,y,rx*1.02,ry*1.02,4.5)}
+// toms hang from a post on the kick: post up from the kick, a bar under the toms, a short arm to each
+function mount(m){const ks=shape(PADBYNAME.Kick,m),t1=shape(PADBYNAME['Tom 1'],m),t2=shape(PADBYNAME['Tom 2'],m);
+ const by=Math.max(t1.y+t1.h,t2.y+t2.h)+t1.ry*.9;
+ pole(ks.x,ks.y-ks.ry,ks.x,by,6);pole(t1.x,by,t2.x,by,5);
+ for(const t of [t1,t2]){pole(t.x,by,t.x,t.y+t.h,4);cx.fillStyle='#8a929d';cx.fillRect(t.x-7,by-4,14,8)}
+ cx.fillStyle='#2a2f37';cx.fillRect(ks.x-9,by-6,18,12)}
+function cymSheen(rx,ry){ // soft diagonal highlight from the top-left
+ const g=cx.createLinearGradient(-rx*.8,-ry,rx*.2,ry);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.35,'rgba(255,255,255,.5)');g.addColorStop(.5,'rgba(255,255,255,0)');
+ cx.save();cx.beginPath();cx.ellipse(0,0,rx,ry,0,0,7);cx.clip();cx.fillStyle=g;cx.fillRect(-rx,-ry,rx*2,ry*2);cx.restore()}
+function cym(p,a,m,f,sw){const s=shape(p,m),rx=s.rx,ry=s.ry,x=s.x,y=s.y,tilt=Math.sin(a*14)*a*.05,sh=H*.28;
+ tripod(x,y+sh,rx*.5);pole(x,y,x,y+sh,5);
+ cx.save();cx.translate(x,y);cx.rotate(s.rot+tilt+sw);
+ const g=cx.createRadialGradient(-rx*.3,-ry*.3,2,0,0,rx);g.addColorStop(0,'#fff3b0');g.addColorStop(.25,'#e9c24a');g.addColorStop(.7,'#b58a23');g.addColorStop(1,'#6e5010');
+ ell(0,0,rx,ry,g,'#f6dc82',2);
+ for(let i=1;i<7;i++)ell(0,0,rx*i/7,ry*i/7,null,'rgba(90,60,0,.25)',1);
+ cymSheen(rx,ry);
+ ell(0,-ry*.15,rx*.14,ry*.38,'#f6e08a','#9b7418',2);
+ if(a>0)ell(0,0,rx,ry,'rgba(255,255,255,'+a*.35+')');
+ if(f>0)ell(0,0,rx,ry,'rgba(255,255,255,'+f*.7+')');
+ cx.restore()}
+function hat(p,a,m,f){const s=shape(p,m),rx=s.rx,ry=rx*.22,x=p.x*W,y=p.y*H,sh=H*.3;
+ tripod(x,y+sh,rx*.5);pole(x,y,x,y+sh,5);
+ cx.fillStyle='#2a2f37';cx.fillRect(x-14,y+sh*.8,28,9); // pedal footplate
+ const dip=a*5;
+ for(const dy of [ry*.5+dip,-ry*.3]){const g=cx.createRadialGradient(x-rx*.3,y+dy-ry*.3,2,x,y+dy,rx);g.addColorStop(0,'#fff3b0');g.addColorStop(.3,'#e0b63c');g.addColorStop(1,'#6e5010');ell(x,y+dy,rx,ry,g,'#f6dc82',2);
+  cx.save();cx.translate(x,y+dy);cymSheen(rx,ry);cx.restore()}
+ if(a>0)ell(x,y-ry*.3,rx,ry,'rgba(255,255,255,'+a*.35+')');
+ if(f>0)ell(x,y-ry*.3,rx,ry,'rgba(255,255,255,'+f*.7+')')}
+function kick(p,a,m,f){const s=shape(p,m),r=s.rx,x=s.x,y=s.y,sq=1+a*.03;
+ fshadow(x,y+r*.98,r*1.2,r*.2);
+ // spurs: angled legs with rubber feet
+ for(const d of [-1,1]){pole(x+d*r*.9,y+r*.6,x+d*r*1.25,y+r*1.02,4);foot(x+d*r*1.25,y+r*1.04)}
+ chrome(x,y,r*sq,r*sq,0);cx.beginPath();cx.arc(x,y,r*sq,0,7);const g=cx.createLinearGradient(x-r,y-r,x+r,y+r);g.addColorStop(0,'#e0343f');g.addColorStop(1,'#6e0f18');cx.fillStyle=g;cx.fill();
+ cx.beginPath();cx.arc(x,y,r*.93*sq,0,7);const hg=cx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);hg.addColorStop(0,'#1c2230');hg.addColorStop(1,'#07090f');cx.fillStyle=hg;cx.fill();
+ cx.fillStyle='#e8f0ff';cx.font='800 '+Math.round(r*.28)+'px system-ui';cx.textAlign='center';cx.fillText('ARVEX',x,y-r*.12);
+ cx.strokeStyle='#cfd5de';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r*.55,0,7);cx.stroke();
+ if(a>0)ell(x,y,r*.9,r*.9,'rgba(255,77,77,'+a*.35+')');
+ if(f>0)ell(x,y,r*.95*sq,r*.95*sq,'rgba(255,255,255,'+f*.6+')');
+ chrome(x,y,r*sq,r*sq,6);
+ // lugs around the hoop
+ for(let i=0;i<8;i++){const an=i*Math.PI/4+Math.PI/8;cx.fillStyle='#d9dee6';cx.fillRect(x+Math.cos(an)*r-3,y+Math.sin(an)*r-3,6,6)}
+ // pedal: footplate, post and felt beater
+ cx.fillStyle='#2a2f37';cx.fillRect(x-r*.13,y+r*.98,r*.26,r*.3);
+ pole(x,y+r*.98,x,y+r*.74,5);cx.fillStyle='#e9e4d6';cx.beginPath();cx.arc(x,y+r*.7,r*.07,0,7);cx.fill()}
+function shade(c,d){const n=parseInt(c.slice(1),16);const f=v=>Math.max(0,Math.min(255,v+d));return '#'+[(n>>16)&255,(n>>8)&255,n&255].map(v=>f(v).toString(16).padStart(2,'0')).join('')}
+function hex(c){const n=parseInt(c.slice(1),16);return ((n>>16)&255)+','+((n>>8)&255)+','+(n&255)}
+const ORDER=['Crash','Ride','Hi-hat','Floor','Kick','Tom 1','Tom 2','Snare'];
+let lastT=0;
+function draw(now){cx.clearRect(0,0,W,H);const m=Math.min(W,H),dt=lastT?Math.min(.05,Math.max(0,(now-lastT)/1000)):0,soft=rm.matches;lastT=now;
+ // floor
+ const fg=cx.createLinearGradient(0,H*.55,0,H);fg.addColorStop(0,'rgba(0,0,0,0)');fg.addColorStop(1,'rgba(60,40,30,.55)');cx.fillStyle=fg;cx.fillRect(0,H*.55,W,H*.45);
+ ell(W*.5,H*.93,W*.38,H*.05,'rgba(120,30,40,.45)');
+ for(const n in swing)stepSwing(swing[n],dt);
+ for(const n of ORDER){const p=PADS.find(q=>q.n===n),h=hits[p.n],age=h?Math.max(0,now-h.t):1e9,v=h?h.v:0;
+  const a=Math.max(0,1-age/250)*(.4+.6*v),f=Math.max(0,1-age/FLASH_MS)*(.35+.65*v)*(soft?.5:1);
+  let dx=0,dy=0;if(!soft&&age<SHAKE_MS&&(p.kind==='drum'||p.kind==='kick')){const k=1-age/SHAKE_MS,amp=(2+4*v)*k*k;dx=Math.sin(age*.09)*amp;dy=Math.cos(age*.11)*amp*.6}
+  if(n==='Tom 1')mount(m);
+  cx.save();cx.translate(dx,dy);
+  if(p.kind==='kick')kick(p,a,m,f);else if(p.kind==='drum')drum(p,a,m,f);else if(p.kind==='cym')cym(p,a,m,f,swing[p.n].a);else hat(p,a,m,f);
+  cx.restore()}
+ // one ring per hit, oldest first; fast repeats overlap
+ while(rings.length&&now-rings[0].t>RING_MS)rings.shift();
+ for(const g of rings){const k=Math.max(0,now-g.t)/RING_MS,al=(1-k)*(.3+.5*g.v)*(soft?.5:1),rr=g.r*m*(.8+.4*g.v)*(1.2+k*1.2);
+  cx.beginPath();cx.ellipse(g.x*W,g.y*H,rr,rr*.45,0,0,7);cx.strokeStyle='rgba('+hex(g.c)+','+al+')';cx.lineWidth=3;cx.stroke()}
+ for(const p of PADS){cx.fillStyle='rgba(255,255,255,.75)';cx.font='600 11px system-ui';cx.textAlign='center';cx.fillText(p.k.toUpperCase(),p.x*W,p.y*H+(p.kind==='kick'?p.r*m*1.75*.4:-m*.01))}
+ if(tips.length!==lastTipN){for(const tr of trails)if(tr)tr.n=0;lastTipN=tips.length} // hand count changed: indexes may now mean other hands
+ for(let i=0;i<tips.length;i++)trailPush(trailFor(i),tips[i].x,tips[i].y,now);
+ for(let i=tips.length;i<trails.length;i++)if(trails[i])trails[i].n=0; // hand lost: trail gone
+ for(let i=0;i<tips.length;i++)trailDraw(trails[i],now,m);
+ for(const t of tips){const x=t.x*W,y=t.y*H,L=m*.3,ang=Number.isFinite(t.angle)?t.angle:(t.x<.5?LEAN:-LEAN);cx.save();cx.translate(x,y);cx.rotate(ang); // tip at the origin = hit point, stick runs along +y
+  const sg=cx.createLinearGradient(-5,0,5,0);sg.addColorStop(0,'#8a5a2b');sg.addColorStop(.5,'#e3b777');sg.addColorStop(1,'#6b4220');
+  cx.fillStyle='rgba(0,0,0,.3)';cx.fillRect(-2,6,8,L);
+  cx.beginPath();cx.moveTo(-2,0);cx.lineTo(2,0);cx.lineTo(5,L);cx.lineTo(-5,L);cx.closePath();cx.fillStyle=sg;cx.fill();
+  cx.beginPath();cx.arc(0,0,4.5,0,7);cx.fillStyle='#f0cf99';cx.fill();cx.restore()}}
+window.airDrums={PADS,hit,padAt,shape:p=>shape(p,Math.min(W,H)),setTips:t=>{tips=t},audio:()=>window.drumSound.context(),out:()=>window.drumSound.output(),rec(){const ac=window.drumSound.context();const d=ac.createMediaStreamDestination();window.drumSound.output().connect(d);const ch=[];const r=new MediaRecorder(d.stream);r.ondataavailable=e=>ch.push(e.data);r.start();window.__stop=()=>new Promise(res=>{r.onstop=async()=>{const b=new Blob(ch);const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));res(btoa(s))};r.stop()})}};
+(function loop(now){try{track(now)}catch(e){}draw(now);requestAnimationFrame(loop)})(0);
+</script></body></html>
+

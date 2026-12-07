@@ -1,0 +1,1 @@
+| "write a Short about cats", "write me a YouTube Short on black holes" | Writes a 75 to 125 word script (hook of 8 words or fewer, one point, an end line, a shot list, sources) and says a short summary |

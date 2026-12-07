@@ -1,0 +1,43 @@
+name: Start CI
+description: >
+  Start ci.yml on a PR's branch when nothing has started CI on its head commit. Pushes
+  made with the office's token start no workflows, and GitHub holds pull_request runs on
+  the bot's PRs, so without this the approver would wait for CI that never comes. Needs
+  actions write permission, so run it in a small job of its own, never next to a Claude role.
+
+inputs:
+  branch:
+    description: The PR's branch
+    required: true
+  sha:
+    description: The PR's head commit
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BRANCH: ${{ inputs.branch }}
+        SHA: ${{ inputs.sha }}
+      run: |
+        # Covered when the commit has a "test (…)" check that wasn't cancelled, or a CI run of it that is queued, running
+        # or finished and not cancelled (the same rule as office-ci.yml, #2177). Ask twice, a minute apart, so a
+        # pull_request run that is about to queue isn't doubled. A failed runs read counts as covered: office-ci.yml's
+        # next tick starts CI if none ever came.
+        covered() {
+          local ran queued
+          ran=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+            -q '[.check_runs[] | select(.name | startswith("test (")) | select(.conclusion != "cancelled")] | length' 2>/dev/null || echo 0)
+          if ! queued=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" \
+            -q '[.workflow_runs[] | select(.head_sha == "'"$SHA"'") | select(.status != "completed" or .conclusion != "cancelled")] | length'); then
+            echo "::warning::Could not read CI runs for $SHA; leaving it to office-ci.yml."
+            return 0
+          fi
+          [ "${ran:-0}" -gt 0 ] || [ "${queued:-0}" -gt 0 ]
+        }
+        if covered; then echo "CI already ran or is running on $SHA."; exit 0; fi
+        sleep 60
+        if covered; then echo "CI started on $SHA."; exit 0; fi
+        echo "No CI on $SHA, so starting it on $BRANCH."
+        gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" || echo "::warning::Could not start CI on $BRANCH."

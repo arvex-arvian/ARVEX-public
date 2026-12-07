@@ -1,0 +1,1 @@
+| "go to sleep", "OK Arvex, go to sleep", "goodnight", "sleep mode" | ARVEX says goodnight and sleeps: the face and the side screens fade to almost dark with a slow glow (they stay open, so waking is quick). With the wake show on, the screens fade all the way to black instead, and it ignores everything except its name, the hotkey, a click or typing |

@@ -1,0 +1,222 @@
+<title>ARVEX Phone Calls</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: dark HUD page. Reel summary, live call-card demo, three option cards, plan + tickets. */
+:root{
+  --bg:#eef3f6; --panel:#ffffff; --line:#cfdbe3; --fg:#0f1e29; --mute:#51636f;
+  --accent:#0a7f9c; --accent-soft:#d9eef4; --ok:#1e8a4c; --warn:#b26a00; --bad:#b3362b;
+  --font-display:'Chakra Petch',system-ui,sans-serif; --font-body:'IBM Plex Sans',system-ui,sans-serif; --font-mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#071017; --panel:#0d1b25; --line:#1c3342; --fg:#dcebf2; --mute:#8aa3b2;
+  --accent:#3fd0ee; --accent-soft:#0f2c38; --ok:#4cd58a; --warn:#f0b04a; --bad:#ff7a6b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#071017; --panel:#0d1b25; --line:#1c3342; --fg:#dcebf2; --mute:#8aa3b2;
+  --accent:#3fd0ee; --accent-soft:#0f2c38; --ok:#4cd58a; --warn:#f0b04a; --bad:#ff7a6b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font-body);
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:32px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1}
+h2{font-size:22px}
+h3{font-size:17px}
+.eyebrow{font:500 12px var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+p{margin:0}
+.lead{font-size:17px;max-width:62ch}
+.muted{color:var(--mute)}
+section{display:grid;gap:14px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.tag{display:inline-block;font:500 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border:1px solid var(--line);border-radius:3px;color:var(--mute)}
+.tag.rec{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.opt{display:grid;gap:10px;align-content:start}
+.opt header{display:flex;justify-content:space-between;gap:8px;align-items:start;flex-wrap:wrap}
+.opt .letter{font:700 28px var(--font-display);color:var(--accent);line-height:1}
+.opt.pick{border-color:var(--accent)}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+dt{color:var(--mute)} dd{margin:0}
+/* call card demo */
+.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+@media(max-width:700px){.demo{grid-template-columns:1fr}}
+.hud{border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;gap:14px;
+  background:radial-gradient(circle at 20% 0%,var(--accent-soft),transparent 60%),var(--panel)}
+.reactor{display:flex;align-items:center;gap:14px}
+.ring{width:54px;height:54px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin 2.4s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ring{animation:none}}
+.status{font:700 13px var(--font-mono);letter-spacing:.14em;color:var(--accent)}
+.stages{display:flex;gap:6px;flex-wrap:wrap}
+.stage{font:500 11px var(--font-mono);letter-spacing:.1em;padding:3px 8px;border:1px solid var(--line);border-radius:3px;color:var(--mute)}
+.stage.on{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+.callcard{border:1px solid var(--line);border-radius:6px;padding:12px;background:var(--bg);display:grid;gap:6px;min-height:120px}
+.line{font-size:14px}
+.line b{font-family:var(--font-mono);font-weight:500;color:var(--accent);margin-right:6px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 14px var(--font-body);color:var(--fg);background:var(--panel);border:1px solid var(--accent);border-radius:4px;padding:8px 14px;cursor:pointer}
+button:hover{background:var(--accent-soft)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.ghost{border-color:var(--line);color:var(--mute)}
+.guard li::marker{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.scroll{overflow-x:auto}
+.q{border-left:3px solid var(--warn);padding:10px 14px;background:var(--panel)}
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:10px">
+  <span class="eyebrow">Next phase · v0.10.0 · ticket #1341</span>
+  <h1>ARVEX makes the phone call for you</h1>
+  <p class="lead">From the reel: you tell your assistant "call the restaurant, book a table for three at 7pm". It dials, talks to the restaurant, comes back and tells you what happened, asks you before it commits, then calls again to finish. Below are three ways to build this for ARVEX, all free.</p>
+</header>
+
+<section>
+  <h2>What the reel shows (watched in full, 74 seconds)</h2>
+  <div class="grid2">
+    <div class="panel">
+      <h3>The story, step by step</h3>
+      <ul>
+        <li><b>0s</b> He says: call the restaurant, reservation for three at 7pm tonight.</li>
+        <li><b>4s</b> Screen shows <span class="tag">Dialing</span> "Ringing now, sir". The call is placed from a phone he holds up.</li>
+        <li><b>9s</b> <span class="tag">On the call</span> The assistant introduces itself as his assistant and asks for the table. The restaurant says 7pm is full, 8pm works.</li>
+        <li><b>34s</b> <span class="tag">Ended</span> It reports by voice: "7 is booked, 8 for three is free. Shall I take it?" A "call back needed" tag and a recording link appear.</li>
+        <li><b>43s</b> He says "Yeah, 8pm works, go ahead."</li>
+        <li><b>47s</b> It calls again, books 8pm, card turns <span class="tag">Booked</span>.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>What is on screen</h3>
+      <ul>
+        <li>A round glowing HUD with a status word: LISTENING, SPEAKING, ONLINE. ARVEX already has this idea in its particle face.</li>
+        <li>A <b>call card</b> with stages and a recording link.</li>
+        <li>A guard rule: when there was no restaurant on record, it refused to invent a phone number and asked for the name and city instead.</li>
+        <li>A British butler voice with dry jokes.</li>
+        <li>A chip reading "OPUS-5" (small text, fairly sure of it).</li>
+      </ul>
+      <p class="muted" style="margin-top:10px;font-size:13px">Not clearly shown in the reel: how the phone and the computer are connected, and any phone service name. So the options below are our own designs. Background music was not analysed.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Try the call card (simulated, nothing is dialled)</h2>
+  <div class="demo">
+    <div class="hud" aria-live="polite">
+      <div class="reactor"><div class="ring" aria-hidden="true"></div>
+        <div><div class="status" id="st">ONLINE</div><div class="muted" style="font-size:13px" id="sub">say "ARVEX, call the restaurant"</div></div></div>
+      <div class="stages" id="stages">
+        <span class="stage" data-s="0">DIALING</span><span class="stage" data-s="1">ON THE CALL</span><span class="stage" data-s="2">ENDED</span><span class="stage" data-s="3">REDIAL</span><span class="stage" data-s="4">BOOKED</span>
+      </div>
+      <div class="callcard" id="card"><div class="line muted">No call yet. Press Start to run the example.</div></div>
+    </div>
+    <div class="panel" style="display:grid;gap:12px">
+      <p>Example: "ARVEX, call Luigi's and book a table for three at 7pm." Luigi's is a made-up place for this demo.</p>
+      <div class="btns"><button id="go">Start the call</button><button id="ok" class="ghost" disabled>Say "yes, take 8pm"</button><button id="rs" class="ghost">Reset</button></div>
+      <h3 style="margin-top:6px">Safety rules built in</h3>
+      <ul class="guard">
+        <li>Opens every call with "I'm ARVEX, an AI assistant calling for Dilshan".</li>
+        <li>Only dials a number from your contacts or one you gave. Never invents a number.</li>
+        <li>Asks you before it books, pays, or gives personal details.</li>
+        <li>No recording unless you turn it on, and it announces it. Call-recording rules differ by place, so it stays off by default.</li>
+        <li>A big HANG UP button and a "stop" voice word.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Three ways to build it</h2>
+  <div class="grid3">
+    <article class="panel opt">
+      <header><span class="letter">A</span><span class="tag rec">Recommended, phase 2</span></header>
+      <h3>Speakerphone bridge</h3>
+      <p>You dial from your own phone and put it on speaker next to the laptop. ARVEX listens through the laptop mic and talks through the laptop speakers, so the restaurant hears ARVEX's British voice. This is the simplest way to get a real call with no extra service.</p>
+      <dl><dt>Cost</dt><dd>Free. Your phone plan only.</dd><dt>Works with</dt><dd>Any phone, any number</dd><dt>Weak spot</dt><dd>Echo and room noise; quiet room needed</dd><dt>Build size</dt><dd>M (about 1 day)</dd></dl>
+    </article>
+    <article class="panel opt">
+      <header><span class="letter">B</span><span class="tag">Stretch</span></header>
+      <h3>Phone Link / Bluetooth</h3>
+      <p>The laptop pairs with your phone as a hands-free kit (like a car). ARVEX dials and carries the call audio directly, so there is no echo and no speaker needed.</p>
+      <dl><dt>Cost</dt><dd>Free</dd><dt>Works with</dt><dd>Depends on phone model; iPhone is limited</dd><dt>Weak spot</dt><dd>Windows does not give apps the call audio easily; may not be possible</dd><dt>Build size</dt><dd>L, with a test first (S)</dd></dl>
+    </article>
+    <article class="panel opt pick">
+      <header><span class="letter">C</span><span class="tag rec">Recommended, phase 1</span></header>
+      <h3>Call card + call coach</h3>
+      <p>No automatic talking yet. ARVEX writes the script, shows the live call card, listens to the call and shows what the other side said, and asks you to confirm. You speak, or tap a line for ARVEX to say. The card, stages and safety rules are the same for A and B, so nothing is wasted.</p>
+      <dl><dt>Cost</dt><dd>Free</dd><dt>Works with</dt><dd>Anything</dd><dt>Weak spot</dt><dd>You still talk on the call</dd><dt>Build size</dt><dd>S to M</dd></dl>
+    </article>
+  </div>
+  <div class="q"><b>My recommendation:</b> build C first (the call card and rules, it also lands on ARVEX HQ), then add A on top so ARVEX talks by itself. Try B only as a small test; it may not be possible on Windows. No paid phone service is used anywhere.</div>
+</section>
+
+<section>
+  <h2>How it fits ARVEX</h2>
+  <div class="grid2">
+    <div class="panel"><h3>Voice and face</h3><p>The wake word and speech-to-text already exist. A new "phone" skill takes the request, asks Claude to write the call goal, and uses the existing British TTS. The particle face shows LISTENING / SPEAKING while on a call, and the call card appears beside it.</p></div>
+    <div class="panel"><h3>ARVEX HQ</h3><p>A new "Calls" panel lists every call: who, goal, stage, outcome, and notes. Booked results can create a reminder. Recordings are off unless you switch them on.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Proposed tickets (filed after you pick)</h2>
+  <div class="panel scroll"><table>
+    <thead><tr><th>Ticket</th><th>Size</th><th>Option</th></tr></thead>
+    <tbody>
+      <tr><td>Call card UI (stages, summary, outcome tag) in the face view</td><td>S</td><td>C</td></tr>
+      <tr><td>Phone skill: parse "call X to do Y", contact lookup, never invent a number</td><td>M</td><td>C</td></tr>
+      <tr><td>Call script writer and confirm-before-commit loop</td><td>M</td><td>C</td></tr>
+      <tr><td>HQ "Calls" panel with history</td><td>S</td><td>C</td></tr>
+      <tr><td>Speakerphone bridge: mic listening, turn-taking, echo guard</td><td>M</td><td>A</td></tr>
+      <tr><td>Safety: AI disclosure line, hang-up word, recording off by default</td><td>S</td><td>A, C</td></tr>
+      <tr><td>Bluetooth hands-free feasibility test on Windows</td><td>S</td><td>B</td></tr>
+    </tbody></table></div>
+  <p class="muted" style="font-size:13px">Main ticket: #1341. Sizes are my estimates, not measured.</p>
+</section>
+
+<section>
+  <h2>Your pick</h2>
+  <p class="lead">Reply with one of: <b>A+C</b> (recommended), <b>C only</b>, <b>B test too</b>, or tell me what to change.</p>
+</section>
+</div>
+
+<script>
+(function(){
+  var steps=[
+    {s:0,st:'SPEAKING',sub:'Ringing Luigi\'s now, sir.',lines:[['DIALING','Ringing now, sir…']]},
+    {s:1,st:'LISTENING',sub:'On the call',lines:[['ARVEX','Hi, I\'m ARVEX, an AI assistant calling for Dilshan. A table for three at 7pm tonight, please?'],['LUIGI\'S','7pm is full. 8pm for three works.'],['ARVEX','Let me check and call you right back.']]},
+    {s:2,st:'SPEAKING',sub:'Call ended',lines:[['ENDED','Call back needed'],['ARVEX','7 is booked, sir, but they can seat three at 8. Shall I take it?']],wait:true}
+  ];
+  var after=[
+    {s:3,st:'SPEAKING',sub:'Calling back',lines:[['REDIAL','Connecting the call, sir…']]},
+    {s:4,st:'ONLINE',sub:'Done',lines:[['BOOKED','Table for 3 at 8pm, under Dilshan'],['ARVEX','Confirmed, sir. They took it without protest.']]}
+  ];
+  var st=document.getElementById('st'),sub=document.getElementById('sub'),card=document.getElementById('card'),
+      go=document.getElementById('go'),ok=document.getElementById('ok'),rs=document.getElementById('rs'),timers=[];
+  function show(x){
+    st.textContent=x.st;sub.textContent=x.sub;
+    document.querySelectorAll('.stage').forEach(function(e){e.classList.toggle('on',+e.dataset.s===x.s)});
+    card.innerHTML='';
+    x.lines.forEach(function(l){var d=document.createElement('div');d.className='line';var b=document.createElement('b');b.textContent=l[0];d.appendChild(b);d.appendChild(document.createTextNode(l[1]));card.appendChild(d)});
+  }
+  function run(list,i,done){
+    if(i>=list.length){if(done)done();return}
+    show(list[i]);
+    if(list[i].wait){ok.disabled=false;return}
+    timers.push(setTimeout(function(){run(list,i+1,done)},2200));
+  }
+  function reset(){
+    timers.forEach(clearTimeout);timers=[];ok.disabled=true;go.disabled=false;
+    st.textContent='ONLINE';sub.textContent='say "ARVEX, call the restaurant"';
+    document.querySelectorAll('.stage').forEach(function(e){e.classList.remove('on')});
+    card.innerHTML='<div class="line muted">No call yet. Press Start to run the example.</div>';
+  }
+  go.onclick=function(){go.disabled=true;run(steps,0)};
+  ok.onclick=function(){ok.disabled=true;run(after,0)};
+  rs.onclick=reset;
+})();
+</script>

@@ -1,0 +1,117 @@
+/* MAP (#1180): v13's tree with the CARDS look, from the approved mockup (map-tree-fx). Dark only, like CARDS.
+   The .mp parts show only while the MAP tab is open. */
+.mp,#panel{--cy:#7fe4ff;--gold:#ffe1a0;--wait:#ffc96b;--ez:cubic-bezier(.65,0,.35,1)}
+body:not(.tab-map) .mp{display:none!important}
+#mp-scene{position:fixed;inset:0;z-index:0;pointer-events:none}
+#mp-bg{position:absolute;inset:0;background:
+ radial-gradient(ellipse 70% 45% at 50% 52%,rgba(40,120,220,.40),transparent 70%),
+ radial-gradient(ellipse 120% 70% at 50% 110%,#0d3a72 0%,#071a3a 40%,#030a1a 75%,#010409 100%)}
+#mp-floorwrap{position:absolute;left:0;right:0;bottom:0;top:var(--fy,80%);overflow:hidden}
+#mp-floor{position:absolute;left:-50%;right:-50%;top:0;height:300%;transform-origin:top;
+ transform:perspective(600px) rotateX(78deg) translateX(var(--fx,0px));
+ background-image:linear-gradient(rgba(120,200,255,.20) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.20) 1px,transparent 1px);
+ background-size:80px 80px;background-position:0 var(--fp,0px);
+ mask-image:linear-gradient(rgba(0,0,0,.95),transparent 45%);-webkit-mask-image:linear-gradient(rgba(0,0,0,.95),transparent 45%)}
+#mp-horizon{position:absolute;left:0;right:0;top:var(--fy,80%);height:1px;background:linear-gradient(90deg,transparent,rgba(160,225,255,.45),transparent);box-shadow:0 0 18px rgba(120,200,255,.6)}
+#cv{z-index:1;touch-action:manipulation}
+#mp-fog{position:fixed;left:0;right:0;top:55%;height:45%;background:linear-gradient(transparent,rgba(110,180,255,.10) 40%,rgba(150,210,255,.07) 75%,transparent);pointer-events:none;z-index:2}
+#mp-hud{position:fixed;left:16px;top:68px;font:10px/1.8 Consolas,monospace;letter-spacing:1px;opacity:.8;z-index:3;pointer-events:none;color:var(--cy)}
+#mp-hud2{position:fixed;right:16px;top:68px;text-align:right;font:10px/1.8 Consolas,monospace;letter-spacing:1px;opacity:.75;z-index:3;pointer-events:none;color:var(--cy)}
+#mp-hud b,#mp-hud2 b{color:#fff;font-weight:400}
+.mp-ex{display:inline-block;margin-top:4px;padding:2px 6px;border:1px solid var(--gold);color:var(--gold);border-radius:3px;font:9px/1.4 Consolas,monospace;letter-spacing:1.5px;box-shadow:0 0 10px rgba(255,225,160,.25)}
+.dw{color:#e9fdff;text-shadow:0 0 8px #7fe4ff}.dq{color:var(--wait)}.dd{color:rgba(159,243,255,.5)}
+#hint{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font:10px Consolas,monospace;letter-spacing:.8px;color:#cfeeff;opacity:.6;z-index:3;text-align:center;width:min(92vw,760px);pointer-events:none}
+#mp-back{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 26px);transform:translateX(-50%);z-index:5;background:rgba(8,35,65,.75);color:var(--cy);border:1px solid rgba(127,228,255,.4);border-radius:6px;padding:8px 14px;font:11px Consolas,monospace;letter-spacing:1px;cursor:pointer;min-height:36px;display:none}
+#mp-back.on{display:block}
+#mp-back:focus-visible,#x:focus-visible,#pc .sb button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* MAP's glass side panel in the CARDS style, with a gold corner bracket */
+#panel{--ink:#eefbff;--dim:rgba(207,238,255,.6);position:fixed;top:0;left:0;bottom:0;width:min(440px,100%);z-index:80;padding:26px 24px max(24px,env(safe-area-inset-bottom,0px));overflow:auto;overflow-x:hidden;
+ color:var(--cy);font-family:"Segoe UI",system-ui,sans-serif;
+ background:linear-gradient(200deg,rgba(170,225,255,.20),rgba(60,140,220,.10) 35%,rgba(6,24,58,.90));
+ border-right:1px solid rgba(190,235,255,.55);
+ box-shadow:inset 0 0 60px rgba(120,200,255,.14),inset -1px 0 0 rgba(255,255,255,.35),0 0 50px rgba(60,150,255,.35);
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ /* #1193: grows out of the clicked node (--ox, --oy set by hq.js) and shrinks back into it */
+ clip-path:circle(0px at var(--ox,0px) var(--oy,50%));visibility:hidden;transition:clip-path .6s var(--ez),visibility 0s linear .6s}
+#panel.open{clip-path:circle(160vmax at var(--ox,0px) var(--oy,50%));visibility:visible;transition:clip-path .7s var(--ez)}
+#panel::before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:60%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.14) 50%,transparent);pointer-events:none;opacity:0}
+#panel.open::before{animation:mp-pswp 1.1s .25s ease-out}
+@keyframes mp-pswp{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(330%)}}
+#panel .pbr{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);filter:drop-shadow(0 0 6px rgba(255,225,160,.7));pointer-events:none}
+#x{position:absolute;top:14px;right:14px;width:36px;height:36px;border:1px solid rgba(127,228,255,.4);background:rgba(8,35,65,.75);color:var(--cy);border-radius:6px;font:16px Consolas,monospace;cursor:pointer}
+#pc a{color:var(--cy)}
+#pc .ptag{font:9px Consolas,monospace;letter-spacing:1.5px;opacity:.9;margin-top:6px;padding-right:44px}
+#pc h2{margin:8px 0 4px;font-size:28px;font-weight:700;color:var(--ink);text-shadow:0 0 16px rgba(120,220,255,.6);text-transform:capitalize;padding-right:40px}
+#pc .sub{font-size:12px;opacity:.75;margin-bottom:10px}
+#pc h4{margin:20px 0 8px;font:9px Consolas,monospace;letter-spacing:2px;opacity:.65;font-weight:400}
+#pc .now{border:1px solid rgba(190,235,255,.35);background:rgba(8,35,80,.45);border-radius:4px;padding:12px;font-size:13px;line-height:1.45;color:var(--ink)}
+#pc .now.idle{color:rgba(238,251,255,.6)}
+#pc .chip{display:inline-block;border:1px dashed rgba(190,235,255,.4);border-radius:3px;padding:4px 8px;margin:0 6px 6px 0;font-size:11px;color:#cfeeff;text-transform:capitalize}
+#pc table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.4;color:#cfeeff}
+#pc td{padding:8px 4px;border-top:1px solid rgba(190,235,255,.15);vertical-align:top}
+#pc td:first-child{font:9px/1.5 Consolas,monospace;letter-spacing:1px;width:112px;opacity:.75}
+#pc tr.on td{color:#fff}#pc tr.on td:first-child{color:var(--gold);opacity:1}
+#pc .pkp{display:flex;justify-content:space-between;gap:10px;font:700 18px Consolas,monospace;color:#fff;margin-top:6px}
+#pc .pkp i{display:block;font:8px Consolas,monospace;font-style:normal;letter-spacing:1px;opacity:.6;color:var(--cy);font-weight:400}
+#pc svg{width:100%;height:56px;display:block}
+#pc .box{border:1px solid rgba(190,235,255,.25);border-radius:4px;padding:10px 12px;font-size:12.5px;line-height:1.45;color:#cfeeff;margin-bottom:8px}
+#pc .mpill{display:inline-block;font:9px Consolas,monospace;letter-spacing:1px;padding:3px 7px;border-radius:3px;border:1px solid currentColor;margin-left:8px}
+#pc .mpill.w{color:#9ff3ff;box-shadow:0 0 10px rgba(127,228,255,.4)}#pc .mpill.q{color:var(--wait)}#pc .mpill.d{color:rgba(159,243,255,.5)}
+#pc .sb{display:flex;gap:6px}
+#pc .sb button{flex:1;background:rgba(8,35,65,.75);color:var(--cy);border:1px solid rgba(127,228,255,.4);border-radius:6px;padding:9px 4px;font:10px Consolas,monospace;letter-spacing:1px;cursor:pointer}
+#pc .sb button.on{border-color:var(--gold);color:#fff;box-shadow:0 0 12px rgba(255,225,160,.4)}
+/* MAP deep dive (#1193, options A + C of mockups/map-deepdive-options.html): the panel's rows come in one by one,
+   the group drawer slides in from the right (a bottom sheet on phones), worker rows and the particle tooltip */
+#pc .rv{animation:mp-rin .5s var(--ez) both;animation-delay:calc(var(--d,0) * 45ms + 180ms)}
+@keyframes mp-rin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#pc h2,#pc .sub,#pc .now,#pc td{overflow-wrap:anywhere}
+#pc .est{display:inline-block;margin-left:6px;padding:1px 5px;border:1px dashed var(--gold);color:var(--gold);border-radius:3px;font:8px/1.4 Consolas,monospace;letter-spacing:1px}
+#mp-drawer{--ink:#eefbff;position:fixed;top:62px;right:0;bottom:0;width:min(440px,100%);z-index:70;padding:22px 20px max(20px,env(safe-area-inset-bottom,0px));overflow:auto;overflow-x:hidden;
+ color:var(--cy);font-family:"Segoe UI",system-ui,sans-serif;
+ background:linear-gradient(160deg,rgba(170,225,255,.18),rgba(60,140,220,.10) 35%,rgba(6,24,58,.92));border-left:1px solid rgba(190,235,255,.55);border-top:1px solid rgba(190,235,255,.3);border-radius:10px 0 0 0;
+ box-shadow:inset 0 0 60px rgba(120,200,255,.14),inset 1px 0 0 rgba(255,255,255,.35),0 0 50px rgba(60,150,255,.35);
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transform:translateX(104%);visibility:hidden;
+ transition:transform .6s var(--ez),visibility 0s linear .6s}
+#mp-drawer.open{transform:none;visibility:visible;transition:transform .7s var(--ez)}
+#mp-drawer .pbr{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);filter:drop-shadow(0 0 6px rgba(255,225,160,.7));pointer-events:none}
+#mp-dx{position:absolute;top:14px;right:14px;width:36px;height:36px;border:1px solid rgba(127,228,255,.4);background:rgba(8,35,65,.75);color:var(--cy);border-radius:6px;font:16px Consolas,monospace;cursor:pointer;z-index:2}
+#mp-dc .dt{font:9px Consolas,monospace;letter-spacing:1.5px;padding-right:44px}
+#mp-dc h3{margin:8px 0 4px;font:600 22px Georgia,serif;letter-spacing:4px;color:var(--ink);text-shadow:0 0 16px rgba(120,220,255,.6);overflow-wrap:anywhere}
+#mp-dc .ds{font-size:12px;opacity:.8;margin-bottom:12px}
+#mp-dc h4{margin:16px 0 8px;font:9px Consolas,monospace;letter-spacing:2px;opacity:.65;font-weight:400}
+#mp-dc .idle{display:inline-block;border:1px dashed rgba(190,235,255,.35);border-radius:3px;padding:3px 7px;margin:0 6px 6px 0;font-size:11px;color:rgba(207,238,255,.7);text-transform:capitalize}
+#mp-drawer.open .mw,#mp-drawer.open .dr{animation:mp-din .5s var(--ez) both;animation-delay:calc(var(--i,0) * 35ms + 260ms)}
+@keyframes mp-din{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.mw{display:grid;grid-template-columns:12px 52px minmax(0,1fr);gap:4px 8px;align-items:start;width:100%;text-align:left;background:rgba(8,35,80,.35);border:1px solid rgba(190,235,255,.18);border-radius:5px;
+ padding:8px 10px;margin:0 0 6px;color:#cfeeff;font:12px/1.35 "Segoe UI",sans-serif;cursor:pointer;box-sizing:border-box}
+.mw:hover,.mw.hi,.mw:focus-visible{border-color:var(--gold);background:rgba(40,70,110,.45)}
+.mw:focus-visible,#mp-dx:focus-visible,.mw a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.mw .lt{width:8px;height:8px;border-radius:50%;margin-top:4px;display:block}
+.mw .lt.w{background:#e9fdff;box-shadow:0 0 8px #7fe4ff,0 0 2px #fff}.mw .lt.q{background:var(--wait);opacity:.75}
+.mw b{font:700 11px Consolas,monospace;color:#fff;margin-top:1px;overflow-wrap:anywhere}
+.mw b a{color:var(--gold)}
+.mw span{overflow-wrap:anywhere;min-width:0}
+.mw em{grid-column:3;font:9px/1.4 Consolas,monospace;font-style:normal;letter-spacing:.6px;opacity:.7;overflow-wrap:anywhere;min-width:0}
+.mw em.rl{letter-spacing:1px;color:var(--cy);opacity:.9;text-transform:uppercase}
+#mp-tip{position:fixed;left:0;top:0;z-index:60;pointer-events:none;max-width:260px;padding:7px 10px;border:1px solid rgba(190,235,255,.5);border-radius:5px;background:rgba(6,24,58,.88);
+ backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font:11px/1.4 "Segoe UI",sans-serif;color:#eefbff;box-shadow:0 0 18px rgba(60,150,255,.35);opacity:0;transition:opacity .15s;overflow-wrap:anywhere}
+#mp-tip.on{opacity:1}
+#mp-tip i{display:block;font:9px Consolas,monospace;font-style:normal;letter-spacing:1px;color:var(--cy);opacity:.85}
+@media (prefers-reduced-motion:no-preference){.mw .lt.w{animation:mp-blink 1.4s ease-in-out infinite}@keyframes mp-blink{50%{opacity:.45}}}
+@media (max-width:600px){
+ #mp-drawer{top:auto;height:58vh;width:100%;border-left:0;border-top:1px solid rgba(190,235,255,.55);transform:translateY(104%);border-radius:14px 14px 0 0;padding:20px 16px max(16px,env(safe-area-inset-bottom,0px))}
+ @keyframes mp-din{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+ body.mp-dr #mp-back{bottom:calc(58vh + 10px)}
+ body.mp-dr #hint{display:none!important}
+ #mp-hud{font-size:9px;line-height:1.7;top:60px;left:12px}
+ #mp-hud2{display:none}
+ #hint{font-size:9px}
+ #panel{padding:22px 18px}
+}
+@media (prefers-reduced-motion:reduce){
+ #panel,#panel.open,#mp-drawer,#mp-drawer.open{transition:none}
+ #panel.open::before{animation:none}
+ #pc .rv,#mp-drawer.open .mw,#mp-drawer.open .dr{animation:none}
+ #mp-tip{transition:none}
+}

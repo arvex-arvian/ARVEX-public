@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>What ARVEX can do</title>
+<!-- #1028, #2165: drawn from abilities.json, which scripts/abilities_page.py builds from the README on every refresh.
+     The README is the one copy; this page only shows it. Text goes in with textContent only. -->
+<style>
+  :root { --bg: #070b14; --card: #0f1626; --ink: #e8eefc; --muted: #93a1bd; --line: #1f2a40; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f5f7fb; --card: #fff; --ink: #121a2b; --muted: #55627a; --line: #dde3ee; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  a.back { color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  input[type=search] { flex: 1 1 260px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font-size: 1rem; }
+  button { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  details { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--hue); border-radius: 14px; padding: 12px 14px; }
+  summary { cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .name { font-weight: 700; font-size: 1.1rem; }
+  .emoji { font-size: 1.4rem; margin-right: 6px; }
+  .count { color: var(--muted); font-size: .9rem; margin-left: 6px; }
+  .says { color: var(--muted); font-size: .92rem; margin-top: 4px; }
+  ul { margin: 10px 0 0; padding-left: 18px; }
+  li { margin: 6px 0; }
+  li b { color: var(--hue); }
+  .none { color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>What ARVEX can do</h1>
+    <a class="back" href="./">Back to the office</a>
+  </header>
+  <div class="bar">
+    <input id="search" type="search" placeholder="Search: lights, YouTube, stop, phone..." aria-label="Search what ARVEX can do">
+    <button id="open-all" type="button">Open all</button>
+    <button id="close-all" type="button">Close all</button>
+  </div>
+  <p id="state" class="none">Loading…</p>
+  <div id="groups" class="grid"></div>
+</main>
+<script>
+"use strict";
+(function () {
+  const HUES = ["#4aa3ff", "#b07cff", "#ff8a5b", "#3fd0a0", "#ffcc4d", "#ff6f9f", "#5bd3ff", "#9bd65b", "#ffa94d",
+                "#7c8cff", "#3fc7c7", "#ff7a7a", "#c0a060"];
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  let cards = [];
+
+  function draw(groups) {
+    cards = groups.map((g, i) => {
+      const card = el("details");
+      card.style.setProperty("--hue", HUES[i % HUES.length]);
+      const summary = el("summary");
+      const line = el("div");
+      line.append(el("span", "emoji", g.emoji), el("span", "name", g.name), el("span", "count", `${g.items.length}`));
+      summary.append(line, el("div", "says", g.says));
+      const list = el("ul");
+      const rows = g.items.map((item) => {
+        const li = el("li");
+        li.append(el("b", "", `${item.label}: `), document.createTextNode(item.text));
+        list.append(li);
+        return { li, words: `${item.label} ${item.text}`.toLowerCase() };
+      });
+      card.append(summary, list);
+      $("groups").append(card);
+      return { card, rows, words: `${g.name} ${g.says}`.toLowerCase() };
+    });
+    $("state").hidden = cards.length > 0;
+    if (!cards.length) $("state").textContent = "The README's list came back empty.";
+  }
+
+  function filter(query) {
+    if (!cards.length) return;  // keep the "Loading…" or "isn't here yet" message while there is nothing to search
+    const q = query.trim().toLowerCase();
+    let shown = 0;
+    for (const c of cards) {
+      let any = false;
+      for (const r of c.rows) {
+        const hit = !q || r.words.includes(q) || c.words.includes(q);
+        r.li.hidden = !hit;
+        any = any || hit;
+      }
+      c.card.hidden = !any;
+      if (q) c.card.open = any;
+      shown += any ? 1 : 0;
+    }
+    $("state").hidden = shown > 0;
+    $("state").textContent = "Nothing matches that. Try another word.";
+  }
+
+  $("search").addEventListener("input", (e) => filter(e.target.value));
+  $("open-all").addEventListener("click", () => cards.forEach((c) => { c.card.open = true; }));
+  $("close-all").addEventListener("click", () => cards.forEach((c) => { c.card.open = false; }));
+  window.ArvexAbilities = { draw, filter };  // for the page check
+  fetch(`abilities.json?t=${Date.now()}`).then((r) => r.json()).then((d) => draw(Array.isArray(d.groups) ? d.groups : []))
+    .catch(() => { $("state").textContent = "The list isn't here yet: the next dashboard refresh builds it."; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+| "which styles do we have?", "what templates are there?", "list the styles" | Names the Short styles in `docs/earning/style-library.md`: "Seven styles, sir: T1, two assistants, one desk; T2, slam-word manifesto; T3, chaptered UI explainer; T4, top 5 countdown; T5, stickman explainer; T6, two-voice dialogue; T7, stopwatch + N steps split screen." No call to Claude |

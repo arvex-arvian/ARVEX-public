@@ -1,0 +1,1 @@
+| "show my speed chart", "show the speed chart", "show my reply speed" (or R on the face) | Shows the reply speed card again: "Here's the week.", or "There's nothing to chart yet." with no card. "Hide the chart", "close the chart", "hide that" or Esc takes it away, and it hides by itself like the list card |

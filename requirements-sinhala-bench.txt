@@ -1,0 +1,7 @@
+# Optional extras for scripts/sinhala_stt_bench.py (#68), a dev-only research bench. ARVEX never needs them,
+# so they are not in requirements.txt and not locked. Install them in a separate venv, never in ARVEX's own
+# (see docs/design/sinhala-stt.md). Several GB: on an NVIDIA PC install the CUDA build of torch
+# from https://pytorch.org first. MMS (facebook/mms-1b-all) is CC-BY-NC 4.0: measured, never recommended.
+torch>=2.6,<3  # 2.6 fixes CVE-2025-32434 (torch.load with weights_only=True could still run code)
+transformers>=4.53,<6  # MMS (Wav2Vec2 + adapters), and ct2-transformers-converter for a Whisper fine-tune
+nvidia-ml-py>=12  # peak VRAM in the table; without it the column says n/a

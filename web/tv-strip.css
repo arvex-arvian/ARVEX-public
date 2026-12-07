@@ -1,0 +1,54 @@
+/* The TV's job strip and "Last alert" line (web/tv-strip.js, #84). Only at TV size (body.tv, or the "TV mode"
+   layout of #83); the PC strip in confirm-card.css keeps its size and place everywhere else. Bottom right, clear
+   of the 30vw-70vw centre band. A finished row's 20 s hold is ROW_HOLD_MS in tv-strip.js. */
+:root {
+  --tvjob-running: var(--accent, #46c8ff);
+  --tvjob-done: var(--alert-good, #4cd58a);
+  --tvjob-failed: #ff8a8a;
+  --tvjob-stopped: rgba(160, 220, 245, 0.55);  /* cancelled or timed out: dim ink */
+  --tvjob-size: 4vh;                           /* the "Last alert" line, the header and the rows: the spec's 4% */
+  --tvjob-bottom: 11vh;                        /* above the PC strip's line */
+  --tvjob-pulse: 1.6s;
+  --tvjob-fade: 300ms;
+}
+
+.tv-strip { display: none; }
+body.tv .tv-strip, body[data-layout="tv"] .tv-strip {
+  position: fixed;
+  right: var(--alert-right, 4vw);
+  bottom: var(--tvjob-bottom);
+  z-index: 20;
+  width: var(--alert-width, 26vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3em;
+  text-align: right;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: var(--tvjob-size);
+  color: var(--strip-ink, #cfeaff);
+  pointer-events: none;
+}
+.alert-last { max-width: 100%; color: var(--alert-dim, #a0dcf5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-last[hidden] { display: none; }
+.tvjob-head, .tvjob-rows { opacity: 0; transition: opacity var(--tvjob-fade) ease; }
+.tv-strip.jobs .tvjob-head, .tv-strip.jobs .tvjob-rows { opacity: 0.95; }
+.tvjob-rows { max-width: 100%; margin: 0; padding: 0; list-style: none; }
+.tvjob { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tvjob-mark { display: inline-block; margin-right: 0.5em; }
+.tvjob[data-status="running"] .tvjob-mark { color: var(--tvjob-running); animation: tvjob-breathe var(--tvjob-pulse) ease-in-out infinite; }
+.tvjob[data-status="finished"] .tvjob-mark { color: var(--tvjob-done); }
+.tvjob[data-status="failed"] .tvjob-mark { color: var(--tvjob-failed); }
+.tvjob[data-status="stopped"] { color: var(--tvjob-stopped); }
+
+/* The TV header carries the count, so the PC strip's own "· 2 jobs running" steps aside. */
+body.tv .action-strip .strip-jobs, body[data-layout="tv"] .action-strip .strip-jobs { display: none; }
+
+@keyframes tvjob-breathe { 50% { opacity: 0.4; } }
+
+@media (max-aspect-ratio: 3/4) {
+  body.tv .tv-strip, body[data-layout="tv"] .tv-strip { left: 4vw; right: 4vw; width: auto; align-items: center; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvjob[data-status="running"] .tvjob-mark { animation: none; }
+}

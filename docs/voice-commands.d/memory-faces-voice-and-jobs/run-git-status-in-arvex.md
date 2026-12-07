@@ -1,0 +1,1 @@
+| "run git status in ARVEX", "run the tests in ARVEX", "run ruff check in ARVEX", "run npm test in ARVEX" | Runs that fixed command in the folder (a name under `ARVEX_COMMAND_HOME`) without asking, in the background, and says a short result when it ends. In any folder outside `ARVEX_COMMAND_HOME` it asks first. Commands run without ARVEX's keys in their environment |

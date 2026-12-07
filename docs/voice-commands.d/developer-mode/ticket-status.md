@@ -1,0 +1,1 @@
+| ticket_status | "what happened to ticket 274", "status of ticket 274", "is ticket 274 done", "any news on issue 274" | "what happened to ticket 274 machan", "ticket 274 done ah", "274 ticket what happened" | no | #780, #1720 (answered by "what is ticket 1702?") |

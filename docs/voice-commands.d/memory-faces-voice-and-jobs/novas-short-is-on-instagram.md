@@ -1,0 +1,1 @@
+| "Nova's Short is on Instagram", "Byte's Short is on TikTok", "Revo's Short is cross-posted" | Ticks it off in that Short's `crosspost.json`, kept across restarts. With 2 or more waiting for that channel ARVEX asks "Which one, sir?" and you say the title (or "never mind"). Another name gets "I run Nova, Byte and Revo." |

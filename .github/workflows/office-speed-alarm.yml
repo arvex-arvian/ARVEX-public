@@ -1,0 +1,48 @@
+# Speed alarm: every hour a plain script (no AI, costs nothing) counts what the office itself did in the
+# last hour and day: PRs, issues, bot comments and Claude role runs. Over a platform-safety threshold, it
+# pauses the office (office-paused + speed-alarm on the Office ops issue) and posts ONE alert, plus an
+# ntfy push when NTFY_TOPIC is set. Dilshan approved these limits on 28 Oct, after GitHub suspended the
+# account; they stay on even under "no limits". See scripts/platform_safety.py and docs/automation.md.
+name: Office speed alarm
+
+on:
+  schedule:
+    - cron: "53 * * * *" # every hour
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print, change nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: office-speed-alarm
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+
+jobs:
+  alarm:
+    # Always on (not tied to the autopilot): it only ever slows the office down.
+    if: github.event_name == 'schedule' || github.actor == (vars.OFFICE_OWNER || github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, issues: write, pull-requests: read, actions: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      OFFICE_HOST_SELF_HOSTED: ${{ vars.OFFICE_HOST_SELF_HOSTED }}  # 1 on our own server: no alarm there
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - name: Check the office's pace
+        run: python3 scripts/platform_safety.py alarm ${{ inputs.dry_run && '--dry-run' || '' }}

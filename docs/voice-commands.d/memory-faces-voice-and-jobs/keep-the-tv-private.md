@@ -1,0 +1,1 @@
+| "keep the TV private" / "show alert text on the TV" | The TV shows only "1 new alert" with the time, or the full text again: "TV's private now." / "Alert text is back on the TV." For this session. Without either, the TV goes private by itself for 15 minutes after a guest voice is heard |

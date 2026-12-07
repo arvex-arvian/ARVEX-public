@@ -1,0 +1,1 @@
+| "Hey Siri, ARVEX, navigate home", "...directions to the office", "...walk me to the station" | Maps opens with the route to the place as you said it ("home" comes from your Favourites or contact card; the PC stores no address). Say driving, walking or transit to pick the mode, otherwise Maps uses its default. ARVEX says "Done. The phone will do it." No yes needed |

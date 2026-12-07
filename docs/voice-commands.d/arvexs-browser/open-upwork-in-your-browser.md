@@ -1,0 +1,1 @@
+| "open Upwork in your browser", "open GitHub in your own browser", "go to Gmail in your Chrome", "use your browser to open GitHub" | Opens the site in ARVEX's own Chrome. Your mouse, keyboard and front window stay as they were. Only sites on the browser list open; others get "Upwork isn't on my browser list" |

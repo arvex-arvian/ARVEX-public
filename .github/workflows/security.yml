@@ -1,0 +1,76 @@
+# Free security checks: leaked secrets (Gitleaks: a PR's own commits, or every branch weekly), known-vulnerable
+# Python packages (pip-audit) and risky Python code (Bandit). Read-only, no secrets.
+# Runs on PRs to main, on every push to main (#2278: office-main-red.yml alerts when main goes red), weekly, and by
+# hand. It is not a required check, so the office keeps merging as before; a red run here is a warning to look at.
+name: Security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 18 * * 0"  # Mondays 05:30 Melbourne
+  workflow_dispatch:
+  workflow_call:  # github-daily.yml runs it once a day on the public copy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.21.2
+      GITLEAKS_SHA256: 5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # On a PR, only the PR's own commits: a finding on some other branch must not turn every PR red (#919).
+      # A push to main scans main's own history, so another branch's finding never reads as "main is red" (#2278).
+      # The weekly and by-hand runs still scan every branch's whole history; the main red watch skips those runs.
+      - name: Gitleaks (values redacted)
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('origin/{0}..HEAD', github.base_ref) || github.event_name == 'push' && 'HEAD' || '--all' }}
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks git . --redact --no-banner --verbose --log-opts="$RANGE"
+      # From here every scanner runs even when an earlier one failed, so one red step never hides another (#1496).
+      - name: Install the scanners
+        id: scanners
+        if: ${{ !cancelled() }}
+        run: python -m pip install pip-audit==2.10.1 bandit==1.9.4
+      # The lock files hold the exact versions CI and setup.ps1 install (#1161), so the audit checks those, not
+      # whatever pip would pick today. --no-deps: every package, including what they pull in, is already in the lock.
+      # One run per lock file: given two, pip-audit stops at any package they pin differently, so nothing gets audited.
+      - name: pip-audit (requirements.lock)
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: pip-audit --disable-pip --require-hashes -r requirements.lock
+      - name: pip-audit (requirements-dev.lock)
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: pip-audit --disable-pip --require-hashes -r requirements-dev.lock
+      - name: pip-audit (requirements-train.lock, optional)
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: pip-audit --disable-pip --require-hashes -r requirements-train.lock
+      - name: pip-audit (requirements-googletv.lock, optional)
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: pip-audit --disable-pip --require-hashes -r requirements-googletv.lock
+      - name: pip-audit (own voice, not locked)
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: pip-audit -r requirements-own-voice.txt
+      - name: Bandit
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        # B310 is the backup voice download: a fixed https address, checked by SHA-256 (arvex/tts.py).
+        run: bandit -q -r arvex scripts -ll --skip B310

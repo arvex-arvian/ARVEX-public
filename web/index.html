@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'">
+  <title>ARVEX</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style-overlays.css">
+  <link rel="stylesheet" href="/static/style-sleep.css">
+  <link rel="stylesheet" href="/static/style-timers.css">
+  <link rel="stylesheet" href="/static/notes-sign.css">
+  <link rel="stylesheet" href="/static/enrol.css">
+  <link rel="stylesheet" href="/static/confirm-card.css">
+  <link rel="stylesheet" href="/static/list-card.css">
+  <link rel="stylesheet" href="/static/call-card.css">
+  <link rel="stylesheet" href="/static/layout.css">
+  <link rel="stylesheet" href="/static/gate-panel.css">
+  <link rel="stylesheet" href="/static/alert-card.css">
+  <link rel="stylesheet" href="/static/tv-strip.css">
+  <link rel="stylesheet" href="/static/theme.css">
+  <link rel="stylesheet" href="/static/style-sinhala.css">
+</head>
+<body data-state="idle">
+  <canvas id="face" aria-label="ARVEX holographic face"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div id="state-halo" class="state-halo" aria-hidden="true"></div>
+  <div class="state-scan" aria-hidden="true"></div>
+  <div id="caption" class="caption" aria-hidden="true"></div>
+  <div id="timers" class="timers" role="status" aria-label="Timers" hidden></div>
+  <div id="sleep-note" class="sleep-note" aria-hidden="true">Sleeping. Say ARVEX to wake me.</div>
+
+  <div id="notes-sign" class="notes-sign" role="status">
+    <span class="notes-dot" aria-hidden="true"></span>
+    <span class="notes-label" aria-live="polite">Taking notes</span>
+    <span class="notes-time" role="timer">00:00</span>
+  </div>
+
+  <header class="hud hud-top">
+    <div class="brand">
+      <div class="wordmark">ARVEX</div>
+      <div class="tagline">Personal assistant &middot; v0.1</div>
+    </div>
+    <div class="meta">
+      <span id="clock" class="clock">--:--</span>
+      <span id="link" class="link" title="Connection to ARVEX">
+        <span class="dot"></span><span id="link-label">Connecting</span>
+      </span>
+      <button id="stop" class="stop" type="button" title="Stop everything and pause tools (click again to resume)"
+              aria-pressed="false">Stop</button>
+    </div>
+  </header>
+
+  <main class="hud hud-bottom">
+    <div id="status" class="status" role="status" aria-live="polite">Standing by</div>
+    <div class="subtitles" aria-live="polite">
+      <p id="user-line" class="line user"></p>
+      <p id="arvex-line" class="line arvex"></p>
+    </div>
+    <form id="ask" class="ask" autocomplete="off" hidden>
+      <input id="ask-input" type="text" placeholder="Type to ARVEX and press Enter" aria-label="Message to ARVEX">
+    </form>
+    <div class="keys">
+      <span><kbd>Space</kbd> talk</span>
+      <span><kbd>Enter</kbd> type</span>
+      <span><kbd>Esc</kbd> stop</span>
+      <span><kbd>C</kbd> clear chat</span>
+      <span><kbd>T</kbd> captions</span>
+      <span><kbd>K</kbd> pin clock</span>
+      <span><kbd>F</kbd> full screen</span>
+      <span><kbd>V</kbd> change face</span>
+      <span><kbd>E</kbd> next theme</span>
+      <span><kbd>M</kbd> memories</span>
+      <span><kbd>L</kbd> learn voice</span>
+      <span><kbd>I</kbd> ignored voices</span>
+      <span><kbd>R</kbd> reply speed</span>
+      <span><kbd>O</kbd> call card</span>
+      <span><kbd>Ctrl+Alt+N</kbd> notes</span>
+      <span><kbd>P</kbd> frame rate</span>
+      <span class="keys-confirm"><kbd>Y</kbd> / <kbd>N</kbd> answer</span>
+      <span class="keys-alert"><kbd>A</kbd> dismiss alert</span>
+    </div>
+  </main>
+
+  <section id="memory-panel" class="memory-panel" role="dialog" aria-modal="true" aria-labelledby="memory-title" hidden>
+    <header class="memory-head">
+      <h2 id="memory-title">What I remember</h2>
+      <button id="memory-close" type="button" class="memory-btn">Close</button>
+    </header>
+    <div class="memory-tabs">
+      <button id="memory-tab-facts" type="button" class="memory-btn" aria-pressed="true">Memory</button>
+      <button id="memory-tab-log" type="button" class="memory-btn" aria-pressed="false">Daily log</button>
+    </div>
+    <div id="memory-facts-view">
+      <p id="memory-empty" class="memory-empty" hidden>Nothing on file.</p>
+      <ul id="memory-list" class="memory-list"></ul>
+      <p class="memory-note">To wipe everything, say &ldquo;forget everything&rdquo;.</p>
+    </div>
+    <div id="memory-log-view" hidden>
+      <p id="daylog-empty" class="memory-empty" hidden>Nothing found.</p>
+      <ul id="daylog-list" class="memory-list daylog-list"></ul>
+      <p class="memory-note">The last search of the daily log. To delete it, say &ldquo;delete the whole log&rdquo;.</p>
+    </div>
+  </section>
+
+  <section id="enrol" class="enrol" role="dialog" aria-modal="true" aria-labelledby="enrol-progress" hidden>
+    <div class="enrol-top">
+      <span id="enrol-progress" class="enrol-progress"></span>
+      <span id="enrol-rec" class="enrol-rec" hidden><span class="enrol-rec-dot" aria-hidden="true"></span>Recording</span>
+      <span id="enrol-dots" class="enrol-dots" aria-hidden="true"></span>
+    </div>
+    <p id="enrol-sentence" class="enrol-sentence"></p>
+    <div id="enrol-meter" class="enrol-meter" aria-hidden="true"></div>
+    <div id="enrol-bars" class="enrol-bars" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+    <p id="enrol-result" class="enrol-result" role="status" aria-live="polite"></p>
+    <div id="enrol-buttons" class="enrol-buttons"></div>
+    <p id="enrol-hint" class="enrol-hint"></p>
+  </section>
+
+  <div id="capture-flash" class="capture-flash" role="status" aria-live="polite" data-source="screen" hidden>Looking at your screen</div>
+
+  <div id="error" class="toast" role="alert" hidden></div>
+
+  <button id="activate" class="activate" hidden>
+    <span class="activate-title">Bring ARVEX online</span>
+    <span class="activate-sub">Click anywhere to enable sound</span>
+  </button>
+
+  <script src="/static/particles-gl.js"></script>
+  <script src="/static/trail.js"></script>
+  <script src="/static/face-tokens.js"></script>
+  <script src="/static/face-shape.js"></script>
+  <script src="/static/face-lines.js"></script>
+  <script src="/static/face-land.js"></script>
+  <script src="/static/face-pace.js"></script>
+  <script src="/static/face-motion.js"></script>
+  <script src="/static/face-figure.js"></script>
+  <script src="/static/face-contours.js"></script>
+  <script src="/static/face-glow.js"></script>
+  <script src="/static/face-spray.js"></script>
+  <script src="/static/face-land-draw.js"></script>
+  <script src="/static/face.js"></script>
+  <script src="/static/head.js"></script>
+  <script src="/static/face-lifelike-draw.js"></script>
+  <script src="/static/face-lifelike.js"></script>
+  <script src="/static/face-hologram.js"></script>
+  <script src="/static/face-jarvis-draw.js"></script>
+  <script src="/static/face-jarvis.js"></script>
+  <script src="/static/stream.js"></script>
+  <script src="/static/notes-sign.js"></script>
+  <script src="/static/enrol-model.js"></script>
+  <script src="/static/enrol.js"></script>
+  <script src="/static/confirm-strip.js"></script>
+  <script src="/static/confirm-card.js"></script>
+  <script src="/static/list-card-bars.js"></script>
+  <script src="/static/list-card.js"></script>
+  <script src="/static/call-card.js"></script>
+  <script src="/static/alert-card.js"></script>
+  <script src="/static/tv-strip.js"></script>
+  <script src="/static/tv-board.js"></script>
+  <script src="/static/layout.js"></script>
+  <script src="/static/gate-panel.js"></script>
+  <script src="/static/handover-card.js"></script>
+  <script src="/static/brain-badge.js"></script>
+  <script src="/static/script-lang.js"></script>
+  <script src="/static/app-face.js"></script>
+  <script src="/static/app-theme.js"></script>
+  <script src="/static/app-timers.js"></script>
+  <script src="/static/app-sand.js"></script>
+  <script src="/static/app-memory.js"></script>
+  <script src="/static/app-audio.js"></script>
+  <script src="/static/app-state.js"></script>
+  <script src="/static/wall-card.js"></script>
+  <script src="/static/app-messages.js"></script>
+  <script src="/static/app-fps.js"></script>
+  <script src="/static/app-keys.js"></script>
+  <script src="/static/app-demo.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

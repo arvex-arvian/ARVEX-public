@@ -1,0 +1,84 @@
+name: CI
+
+# No run on a push to main (#2372): the full suite runs on main twice a day on the schedule, and a manual dispatch
+# on main runs it any time. A bug can sit on main up to 12 hours before the next scheduled run finds it.
+on:
+  pull_request:
+  # GitHub holds pull_request runs on PRs the office's bot opens until a person
+  # approves them, so office-ci.yml starts CI on those branches this way.
+  workflow_dispatch:
+  schedule:
+    # The full suite on main every 12 hours (#2372), clear of the 2am Melbourne backup: 12:30am and 12:30pm Melbourne
+    # in summer (11:30pm and 11:30am in winter).
+    - cron: "30 1,13 * * *"
+
+permissions:
+  contents: read
+
+# One group per branch for both ways a PR's CI starts (#2177): the pull_request run (ref refs/pull/N/merge) and the
+# office's dispatch (ref refs/heads/<branch>) used to sit in different groups, so the same commit ran twice and an
+# older push's run was never cancelled. A newer run of the branch now cancels the older one. The scheduled runs have a
+# group of their own, so a scheduled run and a manual full run on main (group "<repo>-main") never cancel each other
+# (#2372). The PR's source repo is in the group, so a fork's branch named main or office/issue-N can't cancel another
+# branch's run.
+concurrency:
+  group: ci-${{ github.event_name == 'schedule' && 'nightly' || format('{0}-{1}', github.event.pull_request.head.repo.full_name || github.repository, github.head_ref || github.ref_name) }}
+  cancel-in-progress: true
+
+jobs:
+  # office-ci.yml looks for checks named "test (…)": keep the job name, and keep
+  # this workflow read-only with no secrets, since office branches can dispatch it.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The self-hosted Gitea runners are Linux only: there CI_OS is ["ubuntu-latest"].
+        os: ${{ fromJSON(vars.CI_OS || '["windows-latest", "ubuntu-latest"]') }}
+        # A full run (the schedule, or a manual dispatch on main, #2372) covers all three. A pull request and an
+        # office-dispatched PR branch run (#2177) run one, 3.12, unless CI_PR_PYTHON (a JSON list) names others.
+        python: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') && '["3.10", "3.11", "3.12"]' || vars.CI_PR_PYTHON || '["3.12"]') }}
+        # The run is split by test file into parts, each its own job (#2088 part 2), so a busy office doesn't push one
+        # long job past the time limit. CI_SHARDS (a JSON list) changes the split; '["1/1"]' runs it all in one job.
+        # Only a full run runs the tests, in parts. Every other run is one "smoke" job (#2290).
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') && (vars.CI_SHARDS || '["1/2", "2/2"]') || '["smoke"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45  # 25 was hit with all 7 office slots busy (#2088)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the changelog-fragment check compares with the base branch
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      # The lock file (#1161): the exact versions the audit checked, hash-checked. scripts/lock_requirements.py refreshes it.
+      - run: python -m pip install --require-hashes -r requirements-dev.lock
+      - run: ruff check .
+      - name: Changelog fragments (#941)
+        if: github.event_name == 'pull_request'
+        run: python -m scripts.changelog_fragments --check origin/${{ github.base_ref }}  # not scripts/*.py: no gh needed here
+      # Its own step, so a code file over 200 lines shows up by name in the PR checks (#1722). It stays in
+      # this job, so a red one turns "test (…)" red and the merge helper never merges it.
+      - name: File size guard (#1722)
+        run: python -m pytest -q tests/test_file_size_limit.py
+      # The smoke check of a pull request: every file compiles and every test module imports.
+      - name: Smoke check (compile and import)
+        if: matrix.shard == 'smoke'
+        shell: bash
+        run: |
+          python -m compileall -q arvex scripts tests
+          python -m pytest -q --collect-only > /dev/null
+          # The security guards stay on every pull request (tool tiers, 127.0.0.1 only, redaction, remote origins).
+          python -m pytest -q tests/test_security_invariants.py tests/test_port_bind.py tests/test_redact.py tests/test_remote_routes.py
+      # A test that fails is run once more by itself (#989): a busy shared runner can make a timing test
+      # miss once. The re-run is logged as a warning; a test that fails twice still fails the job.
+      - name: Tests (a failed test is re-run once)
+        if: matrix.shard != 'smoke'
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}  # through env, so a typo in CI_SHARDS is never run as shell
+        run: |
+          python -m pytest -q --shard "$SHARD" && exit 0
+          echo "::warning::re-running the failed tests once (#989)"
+          python -m pytest -q --shard "$SHARD" --last-failed --last-failed-no-failures all

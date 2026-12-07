@@ -1,0 +1,1 @@
+| "single screen", "just one screen", "close the other screens"; "use all screens", "use all my screens", "all screens on" | Single: only the face shows and the side screens close. All: the side screens open again with the startup sand. Remembered in `data/screens.json`; same as `ARVEX_SCREENS` |

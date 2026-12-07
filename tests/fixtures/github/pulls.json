@@ -1,0 +1,7 @@
+{
+  "open": {"number": 42, "state": "open", "merged": false, "title": "Secret title SHOULD-NOT-BE-SPOKEN", "head": {"sha": "aaa111"}},
+  "pushed": {"number": 42, "state": "open", "merged": false, "title": "Secret title SHOULD-NOT-BE-SPOKEN", "head": {"sha": "bbb222"}},
+  "merged": {"number": 42, "state": "closed", "merged": true, "head": {"sha": "aaa111"}},
+  "closed": {"number": 42, "state": "closed", "merged": false, "head": {"sha": "aaa111"}},
+  "search": {"total_count": 3, "items": [{"number": 42}, {"number": 45}, {"number": 46}]}
+}

@@ -1,0 +1,1 @@
+| "stop guessing commands", "guess my commands again", "are you guessing commands?" | Turns the quick Claude guess for loose wordings off or on (close matches still work), remembered after a restart. Turning it back on needs your voice. The emergency stop is never guessed, and "stop it" always means stop talking. `ARVEX_COMMAND_ROUTER=off` turns all of it off |

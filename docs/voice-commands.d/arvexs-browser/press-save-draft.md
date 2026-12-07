@@ -1,0 +1,1 @@
+| "press save draft", "press submit" | Presses the button. Submit, Send, Post, Pay, Buy, Delete, Apply and Sign up buttons ask first, using the button's real name; after a page was read they need "yes, do it" |

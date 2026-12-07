@@ -1,0 +1,188 @@
+:root {
+  --bg: #02060c;
+  --ink: #bdefff;
+  --ink-dim: rgba(160, 220, 245, 0.55);
+  --accent: #46c8ff;
+  --accent-listen: #8beaff;
+  --accent-think: #ffb84d;
+  --accent-speak: #5ad8ff;
+  --danger: #ff6b6b;
+  --capture-cam: #ff5a5a; /* webcam "live" dot and border */
+  --font: "Segoe UI", "Bahnschrift", "Nirmala UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --state-accent: var(--accent);
+  /* Text sizes, which the TV layout (layout.css, #83) makes bigger. These are the desk sizes. */
+  --hud-pad: clamp(16px, 3vw, 40px);
+  --line-arvex: clamp(16px, 1.5vw, 22px);
+  --line-user: clamp(13px, 1.1vw, 16px);
+  --status-size: 13px;
+  --status-track: 0.45em;
+  --clock-size: 16px;
+  --meta-size: 12px;
+  --toast-size: 14px;
+  --toast-width: min(640px, 92vw);
+  --caption-go: clamp(30px, 4.4vw, 60px);
+}
+
+body[data-state="listening"] { --state-accent: var(--accent-listen); }
+body[data-state="thinking"]  { --state-accent: var(--accent-think); }
+body[data-state="speaking"]  { --state-accent: var(--accent-speak); }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  user-select: none;
+  cursor: default;
+}
+
+#face {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: pointer;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+.scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  background: repeating-linear-gradient(to bottom, rgba(120, 220, 255, 0.08) 0 1px, transparent 1px 3px);
+  mix-blend-mode: screen;
+}
+
+.hud {
+  position: fixed;
+  left: 0;
+  right: 0;
+  padding: var(--hud-pad);
+  pointer-events: none;
+}
+
+.hud-top {
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.wordmark {
+  font-size: clamp(20px, 2.4vw, 34px);
+  font-weight: 300;
+  letter-spacing: 0.55em;
+  color: var(--ink);
+  text-shadow: 0 0 18px rgba(70, 200, 255, 0.55);
+}
+
+.tagline {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: var(--meta-size);
+  letter-spacing: 0.2em;
+  color: var(--ink-dim);
+}
+
+.clock { font-size: var(--clock-size); color: var(--ink); }
+
+/* Kill switch: a small stop button, which reads "Paused" while tools are paused */
+.stop {
+  pointer-events: auto;
+  font: inherit;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.stop:hover, .stop:focus-visible { color: var(--danger); }
+body.paused .stop { color: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+.link { display: inline-flex; align-items: center; gap: 8px; text-transform: uppercase; }
+.link .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 10px var(--danger);
+  transition: background 300ms, box-shadow 300ms;
+}
+.link.online .dot { background: #4dffb5; box-shadow: 0 0 10px #4dffb5; }
+
+.hud-bottom {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.status {
+  font-family: var(--mono);
+  font-size: var(--status-size);
+  letter-spacing: var(--status-track);
+  text-transform: uppercase;
+  color: var(--state-accent);
+  text-shadow: 0 0 14px var(--state-accent);
+  transition: color 300ms, text-shadow 300ms;
+}
+
+body[data-captions="off"] .subtitles { display: none; }  /* "hide captions" or T */
+
+.subtitles {
+  max-width: min(900px, 92vw);
+  min-height: 3.6em;
+}
+
+.line {
+  margin: 4px 0;
+  line-height: 1.45;
+  transition: opacity 400ms;
+}
+.line:empty { opacity: 0; }
+.line.user { font-size: var(--line-user); color: var(--ink-dim); font-style: italic; }
+.line.user:not(:empty)::before { content: "\201C"; }
+.line.user:not(:empty)::after { content: "\201D"; }
+.line.arvex { font-size: var(--line-arvex); color: var(--ink); text-shadow: 0 0 12px rgba(70, 200, 255, 0.35); }
+
+.ask { pointer-events: auto; width: min(640px, 92vw); }
+.ask input {
+  width: 100%;
+  padding: 12px 18px;
+  font: 15px var(--font);
+  color: var(--ink);
+  background: rgba(10, 30, 45, 0.6);
+  border: 1px solid rgba(70, 200, 255, 0.45);
+  border-radius: 999px;
+  outline: none;
+  box-shadow: 0 0 22px rgba(70, 200, 255, 0.2) inset;
+}
+.ask input:focus { border-color: var(--accent-listen); }

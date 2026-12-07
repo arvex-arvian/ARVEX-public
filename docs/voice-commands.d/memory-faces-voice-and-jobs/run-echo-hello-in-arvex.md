@@ -1,0 +1,1 @@
+| "run echo hello in ARVEX" (any other command) | Reads the command and folder back and runs it only after your yes. Dangerous ones (format a drive, delete everything, registry, Defender, run as admin) are refused |

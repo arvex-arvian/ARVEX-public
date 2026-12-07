@@ -1,0 +1,4 @@
+# Spike-only deps. Not part of pyproject.toml; the main pytest run never imports them.
+# Checked 2 Nov 2026 with mediapipe 1.2.0 + opencv 5.0 (hand found in 215 of 468 frames of the reel itself).
+mediapipe>=0.10.14
+opencv-python>=4.9

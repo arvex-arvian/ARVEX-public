@@ -1,0 +1,183 @@
+/* The list card (web/list-card.js, #625), shared shell for the cards that come after it. Cyan on purpose, never the orange
+   confirm look. Plain DOM, no backdrop-filter, to hold 60 fps. It sits in the confirm card's slot, which every face leaves clear. */
+:root {
+  --card-bg: rgba(2, 6, 12, 0.82);
+  --card-edge: rgba(70, 200, 255, 0.55);
+  --card-glow: 0 0 24px rgba(70, 200, 255, 0.28);
+  --card-ink: #e6fbff;
+  --card-right: 4vw;
+  --card-width: min(460px, 30vw);
+  --card-radius: 14px;
+  --card-pad: 18px 22px 16px;
+  --card-title: clamp(26px, 1.8vw, 48px);
+  --card-row: clamp(20px, 1.4vw, 30px);
+  --card-label: 14px;
+  --card-more: 18px;
+  --card-done-opacity: 0.55;
+  --card-changed-tint: rgba(139, 234, 255, 0.16);
+  --card-changed-hold: 2500ms;   /* keep in step with CHANGED_HOLD_MS in list-card.js */
+  --card-in: 280ms;
+  --card-out: 220ms;
+  --card-scan: 400ms;            /* keep in step with SCAN_MS in list-card.js */
+  --card-shift: 16px;
+  /* the bar card (kind "bars", #788: reply speed). Its smallest full scale is BAR_MIN_SCALE in list-card-bars.js */
+  --card-bar-height: 0.5em;
+  --card-bar-radius: 3px;
+  --card-bar-track: rgba(70, 200, 255, 0.10);
+  --card-bar-past-opacity: 0.45;
+  --card-bar-today: var(--accent-listen, #8beaff);
+  --card-bar-avg-tick: rgba(230, 251, 255, 0.55);
+  --card-bar-grow: 300ms;
+  --card-bar-stagger: 30ms;
+}
+
+.list-card {
+  position: fixed;
+  right: var(--card-right);
+  top: 50%;
+  z-index: 26;                  /* over the action strip (20) and enrol (22), under confirm (28) and the notes sign (30) */
+  width: var(--card-width);
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: var(--card-pad);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-glow);
+  color: var(--card-ink);
+  font-family: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(0, -50%);
+  transition: opacity var(--card-out) ease, visibility 0s linear var(--card-out);
+}
+.list-card.on {
+  opacity: 1;
+  visibility: visible;
+  animation: card-in var(--card-in) ease-out;
+  transition: opacity var(--card-in) ease-out;
+}
+@keyframes card-in { from { transform: translate(var(--card-shift), -50%); } to { transform: translate(0, -50%); } }
+
+/* One scan line sweeps down once; transform only, and the class comes off after it ran. */
+.list-card.scan::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--accent, #4ee0ff);
+  opacity: 0.5;
+  animation: card-scan var(--card-scan) linear forwards;
+}
+@keyframes card-scan { from { transform: translateY(0); } to { transform: translateY(40vh); } }
+
+.list-label {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: var(--card-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent, #4ee0ff);
+}
+.list-title {
+  margin: 6px 0 12px;
+  font-size: var(--card-title);
+  font-weight: 300;
+  line-height: 1.2;
+  color: var(--card-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 6px;
+  padding: 0 6px 0 8px;
+  border-left: 3px solid transparent;
+  font-size: var(--card-row);
+  line-height: 1.35;
+  color: var(--ink, #d6f6ff);
+  transition: background-color 600ms ease, border-color 600ms ease, color 600ms ease;
+}
+.list-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-dot {
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  box-sizing: border-box;
+  border: 1px solid var(--accent, #4ee0ff);
+  border-radius: 50%;
+}
+.list-row.done { opacity: var(--card-done-opacity); color: var(--ink-dim, #8fb8c4); }
+.list-row.done .list-text { text-decoration: line-through; }
+.list-row.done .list-dot { background: var(--accent, #4ee0ff); }
+.list-row.changed {
+  opacity: 1;
+  color: #ffffff;
+  border-left-color: var(--accent-listen, #8beaff);
+  background: var(--card-changed-tint);
+}
+.list-more {
+  margin-top: 6px;
+  padding-left: 8px;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: var(--card-more);
+  color: var(--ink-dim, #8fb8c4);
+}
+
+/* Bar rows: day, bar, value. Bars grow from the left with transform only; today is bright, past days dimmer. */
+.bar-day {
+  flex: none;
+  width: 3.2em;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 0.8em;
+  color: var(--ink-dim, #8fb8c4);
+}
+.bar-track {
+  position: relative;
+  flex: 1;
+  height: var(--card-bar-height);
+  border-radius: var(--card-bar-radius);
+  background: var(--card-bar-track);
+}
+.bar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-bar-radius);
+  background: var(--accent, #4ee0ff);
+  opacity: var(--card-bar-past-opacity);
+  transform-origin: left center;
+  transform: scaleX(var(--bar, 0));
+  animation: bar-grow var(--card-bar-grow) ease-out both;
+  animation-delay: calc(var(--i, 0) * var(--card-bar-stagger));
+}
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.bar-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 0;
+  border-left: 1px dashed var(--card-bar-avg-tick);
+}
+.bar-value { flex: none; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.bar-row.today .bar-fill { background: var(--card-bar-today); opacity: 1; }
+.bar-row.today .bar-day, .bar-row.today .bar-value, .bar-slow { color: #ffffff; }
+
+/* The confirm card always wins: while it is open the list card is gone, never underneath. */
+body.confirming .list-card { opacity: 0; visibility: hidden; transition: none; animation: none; }
+
+@media (max-aspect-ratio: 3/4) {
+  .list-card { top: 4vh; left: 4vw; right: 4vw; width: auto; transform: none; }
+  @keyframes card-in { from { transform: translate(var(--card-shift), 0); } to { transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-card, .list-card.on { animation: none; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+  .list-card.on { transition: opacity 200ms ease; }
+  .list-card.scan::after { display: none; }
+  .list-row { transition: none; }
+  .bar-fill { animation: none; }
+}

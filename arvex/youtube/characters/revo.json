@@ -1,0 +1,22 @@
+{
+  "name": "Revo",
+  "slug": "revo",
+  "niche": "car trouble explained simply",
+  "voice": "Mitchell",
+  "voices": [
+    {"name": "Mitchell", "id": "en-NZ-MitchellNeural"},
+    {"name": "William", "id": "en-AU-WilliamNeural"},
+    {"name": "Connor", "id": "en-IE-ConnorNeural"},
+    {"name": "Liam", "id": "en-CA-LiamNeural"}
+  ],
+  "format": "Revo's quick fix",
+  "counter_label": "REPAIR BILL",
+  "counter_start": 0,
+  "end_line": "That's Revo's quick fix. Follow for the next one.",
+  "poses": ["wave", "point", "think", "wrench up", "thumbs up", "shrug"],
+  "default_pose": "point",
+  "end_pose": "thumbs up",
+  "source_domains": ["racv.com.au", "nrma.com.au"],
+  "hashtags": ["#cartips", "#carcare", "#mechanic", "#australia", "#aicharacter"],
+  "past_hooks": []
+}

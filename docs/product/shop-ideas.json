@@ -1,0 +1,12 @@
+[
+  {"id": "excel-budget-planner", "title": "Monthly Budget Planner (Excel)", "type": "excel", "one_line": "A one-workbook monthly budget with automatic totals, charts and a savings goal tracker.", "price_usd": 9, "effort": "M", "status": "idea"},
+  {"id": "job-hunt-tracker", "title": "Job-Hunt Tracker (Excel)", "type": "excel", "one_line": "Track applications, interviews, follow-ups and offers in one sheet with a simple dashboard.", "price_usd": 7, "effort": "M", "status": "idea"},
+  {"id": "build-your-own-ai-assistant-guide", "title": "Build Your Own AI Assistant (PDF guide)", "type": "pdf", "one_line": "A plain-English guide to building a personal voice assistant on a Windows PC, step by step.", "price_usd": 19, "effort": "L", "status": "idea"},
+  {"id": "freelance-proposal-prompt-pack", "title": "Freelance Proposal Prompt Pack", "type": "prompt-pack", "one_line": "30 tested prompts for writing job proposals, follow-ups and rate negotiations.", "price_usd": 12, "effort": "S", "status": "idea"},
+  {"id": "student-study-planner", "title": "Student Study Planner (Notion)", "type": "notion", "one_line": "A Notion template for courses, assignments, exam dates and weekly study blocks.", "price_usd": 8, "effort": "M", "status": "idea"},
+  {"id": "small-business-invoice-tracker", "title": "Invoice and Expense Tracker (Excel)", "type": "excel", "one_line": "Log invoices and expenses, see what is unpaid and get a simple profit summary per month.", "price_usd": 12, "effort": "M", "status": "idea"},
+  {"id": "weekly-meal-planner", "title": "Weekly Meal Planner and Shopping List (Notion)", "type": "notion", "one_line": "Plan meals for the week and build the shopping list from them automatically.", "price_usd": 6, "effort": "M", "status": "idea"},
+  {"id": "resume-and-cover-letter-prompt-pack", "title": "Resume and Cover Letter Prompt Pack", "type": "prompt-pack", "one_line": "20 prompts that help tailor a CV and cover letter to a job ad without inventing facts.", "price_usd": 9, "effort": "S", "status": "idea"},
+  {"id": "voice-commands-starter-guide", "title": "Voice Commands for Your PC: Starter Guide (PDF)", "type": "pdf", "one_line": "A short guide with 25 useful voice-command ideas and how to set each one up safely.", "price_usd": 10, "effort": "M", "status": "idea"},
+  {"id": "short-video-content-calendar", "title": "Short-Video Content Calendar (Notion)", "type": "notion", "one_line": "Plan, script and track short videos from idea to posted, with a monthly calendar view.", "price_usd": 8, "effort": "M", "status": "idea"}
+]

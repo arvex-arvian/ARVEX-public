@@ -1,0 +1,1 @@
+| "disconnect YouTube" (also "sign out of YouTube") | Deletes the saved sign-in from this PC and asks Google to forget it. Offline, the local delete still happens and ARVEX tells you what to finish by hand |

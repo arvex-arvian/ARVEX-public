@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ARVEX">
+  <meta name="theme-color" content="#060d1e">
+  <title>ARVEX</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="icon" href="/static/icon-180.png" type="image/png">
+  <link rel="stylesheet" href="/static/phone.css">
+  <link rel="stylesheet" href="/static/phone-quick.css">
+  <link rel="stylesheet" href="/static/phone-preview.css">
+</head>
+<body data-state="idle">
+  <canvas id="face" aria-label="ARVEX holographic face"></canvas>
+  <header class="bar">
+    <span class="wordmark">ARVEX</span>
+    <span id="link" class="link"><span class="dot"></span><span id="link-label">Connecting</span></span>
+    <button id="listen" class="chip" type="button" aria-pressed="false" title="ARVEX listens for its name while this app is open">Hands-free off</button>
+    <button id="intro" class="chip" type="button" aria-pressed="true" title="Sand and opening music when the app opens">Intro on</button>
+    <button id="sound" class="chip" type="button" aria-pressed="true" title="Hear ARVEX on this phone">Sound on</button>
+    <button id="alerts" class="chip" type="button" aria-pressed="false" hidden>Turn on alerts</button>
+    <button id="stop" class="chip stop" type="button" aria-pressed="false">Stop</button>
+  </header>
+
+  <main class="bottom">
+    <div class="sheet-buttons">
+      <button id="dash-open" class="dash-open" type="button">Dashboard</button>
+      <button id="quick-open" class="dash-open" type="button">Quick actions</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite">Standing by</div>
+    <div class="subtitles" aria-live="polite">
+      <p id="user-line" class="line user"></p>
+      <p id="arvex-line" class="line arvex"></p>
+    </div>
+    <div id="error" class="error" role="alert" hidden></div>
+    <p id="listen-note" class="listen-note" role="status" hidden>Works only while ARVEX is open on screen. Locking the phone or switching apps stops the mic.</p>
+    <p id="alerts-note" class="alerts-note" role="status" hidden>Alerts: not supported in this browser (on an iPhone, add it to the Home Screen first, iOS 16.4+)</p>
+    <p id="starting" class="starting" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="starting-text">ARVEX is starting…</span></p>
+    <button id="start" class="start" type="button" hidden>Start ARVEX on the PC</button>
+    <button id="faceid-setup" class="start" type="button" hidden>Set up Face ID</button>
+    <section id="confirm-card" class="confirm-card" role="alertdialog" aria-labelledby="confirm-title" hidden>
+      <p id="confirm-title" class="confirm-title">ARVEX wants to:</p>
+      <p id="confirm-action" class="confirm-action"></p>
+      <p id="confirm-left" class="confirm-left" role="timer" aria-live="off"></p>
+      <p id="confirm-note" class="confirm-note" role="status"></p>
+      <div class="confirm-buttons">
+        <button id="confirm-approve" class="confirm-approve" type="button" hidden>Approve with Face ID</button>
+        <button id="confirm-deny" class="confirm-deny" type="button">Deny</button>
+      </div>
+    </section>
+    <form id="ask" class="ask" autocomplete="off">
+      <input id="ask-input" type="text" enterkeyhint="send" placeholder="Message ARVEX" aria-label="Message to ARVEX" maxlength="2000">
+      <button id="mic" class="mic" type="button" aria-label="Talk to ARVEX" aria-pressed="false">Talk</button>
+      <button type="submit" aria-label="Send">Send</button>
+    </form>
+  </main>
+
+  <section id="dash" class="dash" aria-label="PC dashboard" hidden>
+    <header class="dash-head">
+      <h1>PC</h1>
+      <span id="dash-updated" class="dash-updated" role="status"></span>
+      <button id="dash-close" class="chip" type="button">Chat</button>
+    </header>
+    <div class="dash-body">
+      <div id="dash-offline" class="dash-offline" role="status" hidden>
+        <p id="dash-offline-title" class="dash-offline-title">PC offline</p>
+        <p id="dash-offline-time"></p>
+      </div>
+      <div id="dash-live" hidden>
+        <dl class="dash-stats">
+          <div><dt>Battery</dt><dd id="dash-battery"></dd></div>
+          <div><dt>CPU</dt><dd id="dash-cpu"></dd></div>
+          <div><dt>Memory</dt><dd id="dash-memory"></dd></div>
+          <div><dt>Mouse Without Borders</dt><dd id="dash-mouse"></dd></div>
+        </dl>
+        <h2>Running</h2><ul id="dash-jobs" class="dash-list"></ul>
+        <h2>Watching</h2><ul id="dash-watchers" class="dash-list"></ul>
+        <h2>Recent actions</h2><ul id="dash-actions" class="dash-list"></ul>
+        <h2>Why slow?</h2><ul id="dash-speed" class="dash-list"></ul>
+      </div>
+    </div>
+    <footer class="dash-foot">
+      <p id="dash-paused" class="dash-paused" role="status" hidden></p><p id="dash-note" class="dash-note" role="status"></p>
+      <button id="dash-stop" class="dash-stop" type="button">Stop everything</button>
+      <button id="dash-report" class="dash-open" type="button">Report a problem</button>
+    </footer>
+  </section>
+
+  <section id="quick-sheet" class="dash quick" aria-label="Quick actions" hidden>
+    <header class="dash-head">
+      <h1>QUICK</h1>
+      <button id="quick-close" class="chip" type="button">Chat</button>
+    </header>
+    <div id="quick-body" class="quick-body" data-view="grid"></div>
+    <footer class="dash-foot"><p id="quick-strip" class="quick-strip" role="status" aria-live="polite"></p></footer>
+  </section>
+
+  <section id="preview" class="dash preview" aria-label="Short preview" hidden>
+    <header class="dash-head">
+      <h1>SHORT</h1>
+      <span id="pv-channel" class="pv-channel"></span>
+      <button id="pv-close" class="chip" type="button">Chat</button>
+    </header>
+    <div class="dash-body">
+      <p id="pv-topic" class="pv-topic"></p>
+      <p id="pv-strip" class="quick-strip" role="status" aria-live="polite"></p>
+      <div class="pv-video">
+        <video id="pv-player" playsinline muted controls preload="metadata" hidden></video>
+        <p id="pv-video-note" class="pv-video-note">Video not made yet</p>
+      </div>
+      <div id="pv-options" class="pv-options"></div>
+      <div id="pv-storyboard" class="pv-storyboard" hidden></div>
+      <div id="pv-full" class="pv-full" hidden>
+        <p id="pv-full-text" class="pv-line"></p>
+        <button id="pv-full-copy" type="button" class="pv-ask" hidden>Copy the pinned comment</button>
+      </div>
+      <div id="pv-pin" class="pv-full" hidden>
+        <p class="pv-ai">Pinned comment: post and pin it in Studio</p>
+        <p id="pv-pin-text" class="pv-line pv-pin"></p>
+        <button id="pv-pin-copy" type="button" class="pv-ask" hidden>Copy the pinned comment</button>
+      </div>
+      <details><summary>Script</summary><div id="pv-script"></div></details>
+      <details><summary>Captions</summary><p id="pv-captions"></p></details>
+      <details><summary>Credits</summary><ul id="pv-credits" class="dash-list"></ul></details>
+      <p id="pv-ai" class="pv-ai"></p>
+    </div>
+    <footer class="dash-foot">
+      <form id="pv-note-form" class="pv-note-form" autocomplete="off" hidden>
+        <textarea id="pv-note" class="quick-task" maxlength="500" aria-label="What should change"></textarea>
+        <p id="pv-count" class="quick-count">0/500</p>
+        <button type="submit" class="quick-ask">Send note</button>
+      </form>
+      <p id="pv-note-said" class="dash-note" role="status"></p>
+      <button id="pv-ask" class="pv-ask" type="button">Ask for changes</button>
+      <p class="dash-note">Approve at the PC: "review the Short".</p>
+    </footer>
+  </section>
+
+  <section id="pair" class="pair" hidden>
+    <div class="pair-card">
+      <h1>Pair this phone</h1>
+      <p>On the PC, say or type <b>"ARVEX, pair my phone"</b>. Type the code it shows here.</p>
+      <form id="pair-form" autocomplete="off">
+        <input id="pair-code" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ABCD 2345" aria-label="Pairing code">
+        <button type="submit">Pair</button>
+      </form>
+      <p id="pair-error" class="pair-error" role="alert"></p>
+    </div>
+  </section>
+  <script src="/face/face-tokens.js"></script>
+  <script src="/face/face-shape.js"></script>
+  <script src="/face/face-lines.js"></script>
+  <script src="/face/face-land.js"></script>
+  <script src="/face/face-pace.js"></script>
+  <script src="/face/face-motion.js"></script>
+  <script src="/face/face-figure.js"></script>
+  <script src="/face/face-contours.js"></script>
+  <script src="/face/face-glow.js"></script>
+  <script src="/face/face-spray.js"></script>
+  <script src="/face/face-land-draw.js"></script>
+  <script src="/face/face.js"></script>
+  <script src="/face/head.js"></script>
+  <script src="/face/face-lifelike-draw.js"></script>
+  <script src="/face/face-lifelike.js"></script>
+  <script src="/face/face-hologram.js"></script>
+  <script src="/face/face-jarvis-draw.js"></script>
+  <script src="/face/face-jarvis.js"></script>
+  <script src="/face/stream.js"></script>
+  <script src="/static/dashboard.js"></script>
+  <script src="/static/quick-lines.js"></script>
+  <script src="/static/quick-views.js"></script>
+  <script src="/static/quick.js"></script>
+  <script src="/static/preview-lines.js"></script>
+  <script src="/static/preview-view.js"></script>
+  <script src="/static/preview-media.js"></script>
+  <script src="/static/preview.js"></script>
+  <script src="/static/events.js"></script>
+  <script src="/static/starting.js"></script>
+  <script src="/static/approve.js"></script>
+  <script src="/static/phone-core.js"></script>
+  <script src="/static/phone-pair.js"></script>
+  <script src="/static/phone-link.js"></script>
+  <script src="/static/phone-messages.js"></script>
+  <script src="/static/phone-actions.js"></script>
+  <script src="/static/phone-panels.js"></script>
+  <script src="/static/phone-clip.js"></script>
+  <script src="/static/phone-mic.js"></script>
+  <script src="/static/phone-handsfree.js"></script>
+  <script src="/static/phone-sound.js"></script>
+  <script src="/static/phone-alerts.js"></script>
+  <script src="/static/phone-sand.js"></script>
+  <script src="/static/phone.js"></script>
+</body>
+</html>

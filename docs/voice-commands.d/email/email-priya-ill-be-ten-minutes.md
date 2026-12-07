@@ -1,0 +1,1 @@
+| "email Priya, I'll be ten minutes late", "send Sam an email saying ..." | `email_send` (only once the mail account can send). ARVEX reads back who, the subject and the message (a long one is shortened aloud, ending "...and N more words", but sent whole), then asks. A contact needs "yes"; any other address, or any send after reading mail, needs "yes, do it" |

@@ -1,0 +1,10 @@
+[
+  {"name": "Fiverr", "status": "live", "since": "2026-10-27"},
+  {"name": "Upwork", "status": "live", "since": "2026-10-27"},
+  {"name": "Gumroad", "status": "live", "since": "2026-10-27"},
+  {"name": "YouTube Shorts", "status": "in_progress"},
+  {"name": "Payhip", "status": "in_progress"},
+  {"name": "Legiit", "status": "in_progress"},
+  {"name": "Freelancer.com", "status": "not_started"},
+  {"name": "TeePublic", "status": "not_started"}
+]

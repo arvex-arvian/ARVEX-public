@@ -1,0 +1,109 @@
+# The live office dashboard: every 10 minutes (on a timer, and after busy office runs) a plain
+# script (no AI, costs nothing) reads the board and the office's Claude spend, and publishes
+# dashboard/index.html with a fresh data.json to GitHub Pages. Needs Pages switched on once with the source
+# "GitHub Actions" (Settings, Pages). See docs/automation.md, "Live dashboard".
+name: Office dashboard
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  push:
+    branches: [main]
+    paths: [dashboard/**, scripts/office_dashboard.py, scripts/abilities_page.py, README.md, .github/workflows/office-dashboard.yml]
+  workflow_run:
+    # GitHub often skips this repo's timers, so busy office workflows also wake the dashboard;
+    # the gate below keeps that to one publish every 10 minutes.
+    workflows: [Office auto-merge, Approval gate, Office CI]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: office-dashboard
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    # Our own Gitea has no Pages: there C:\gitea\dashboard\refresh.ps1 serves the dashboard on the PC, so this
+    # workflow does nothing (#123).
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: { deployments: read }
+    outputs:
+      go: ${{ steps.age.outputs.go }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Skip if the page was published in the last 9 minutes
+        id: age
+        run: |
+          go=true
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=1" -q '.[0].created_at // ""' || true)
+            if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 540 ]; then go=false; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, issues: read, pull-requests: read, actions: read, pages: write, id-token: write }
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check GitHub Pages is on
+        id: pages
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" -q .build_type > "$RUNNER_TEMP/pages" 2> "$RUNNER_TEMP/pages.err"; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages is off, so the dashboard isn't published. Switch it on in Settings, Pages, Source: GitHub Actions. ($(head -c 200 "$RUNNER_TEMP/pages.err" | tr '\n\r' '  '))"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.pages.outputs.on == 'true'
+        with: { sparse-checkout: "dashboard\nscripts\n.claude/agents" }
+      - name: Build the data
+        if: steps.pages.outputs.on == 'true'
+        env:
+          # Full Max week (Dilshan, 28 Oct): no dollar stop; the real plan limit and the breaker stop work, and the usage watch (#994) warns at 70% and 90%.
+          OFFICE_BUDGET_WEEK_USD: "0"
+          OFFICE_BUDGET_5H_USD: "0"
+          OFFICE_BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP }}
+          OFFICE_DAILY_CAP: "0"
+          OFFICE_MAX_OPEN: "0"
+          OFFICE_AUTOPILOT: ${{ vars.OFFICE_AUTOPILOT }}
+        run: |
+          mkdir -p site
+          cp dashboard/index.html site/
+          # "What ARVEX can do" (#2165): the page, and its list built from the README, so there is no second copy
+          cp dashboard/abilities.html site/
+          # Optional page: a broken README list warns but never stops data.json and history from publishing
+          python3 scripts/abilities_page.py --out site/abilities.json || echo "::warning::abilities page not built"
+          # The time charts' history lives on the page itself: read it back, add this run, publish it again.
+          # Not found counts as the first run only if the live data.json never had a history either (a 404
+          # mid-deploy must not wipe 30 days). Any other answer: skip this publish rather than lose it.
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" -q .html_url)
+          code=$(curl -sSL --retry 3 -o "$RUNNER_TEMP/history.json" -w '%{http_code}' "${url%/}/history.json?t=$(date +%s)" || true)
+          if [ "$code" = 404 ]; then
+            rm -f "$RUNNER_TEMP/history.json"
+            data=$(curl -sSL --retry 3 -o "$RUNNER_TEMP/old-data.json" -w '%{http_code}' "${url%/}/data.json?t=$(date +%s)" || true)
+            if [ "$data" != 200 ] && [ "$data" != 404 ]; then code="404, and data.json gave $data"
+            elif [ "$data" = 200 ] && grep -q '"has_history": true' "$RUNNER_TEMP/old-data.json"; then code="404, but the page had one"; fi
+          fi
+          case "$code" in
+            200|404) ;;
+            *) echo "::error::Couldn't read the dashboard history ($code), so this publish is skipped to keep it."; exit 1 ;;
+          esac
+          python3 scripts/office_dashboard.py --out site/data.json --history-in "$RUNNER_TEMP/history.json" --history-out site/history.json
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.pages.outputs.on == 'true'
+        with: { path: site, retention-days: 1 }
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        if: steps.pages.outputs.on == 'true'
+        id: deploy

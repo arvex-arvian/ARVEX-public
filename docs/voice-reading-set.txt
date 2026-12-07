@@ -1,0 +1,105 @@
+# The longer reading set for training ARVEX on Dilshan's own voice (#1065): "ARVEX, record my reading set".
+# 100 short lines: ARVEX commands, names, Sri Lankan and Australian places, and tech words. One line each; # starts a
+# comment. Recordings stay on this PC in data/voice-samples/ and are never uploaded. Edit freely: a recording keeps
+# the text that was read when it was made. Leave out the kill-switch phrases ("stop everything", "resume") and "skip":
+# they end or skip the line instead of being recorded.
+ARVEX, what time is it
+ARVEX, open Chrome and go to YouTube
+ARVEX, close Spotify
+ARVEX, turn the volume down a bit
+ARVEX, mute the TV
+ARVEX, pause the music
+ARVEX, play the next song
+ARVEX, take a screenshot
+ARVEX, lock the computer
+ARVEX, go to sleep
+ARVEX, wake up
+ARVEX, cancel the timer
+ARVEX, show me the tools page
+ARVEX, hide the captions
+ARVEX, show the captions again
+ARVEX, start meeting notes
+ARVEX, stop taking notes
+ARVEX, raise the desk all the way up
+ARVEX, lower the desk to sitting height
+ARVEX, turn the PS5 lights blue
+ARVEX, turn off the light strips
+ARVEX, start game mode
+ARVEX, draw music with my hand
+ARVEX, edit these clips into a short
+ARVEX, how well do you hear me
+Set a timer for twenty five minutes
+Set an alarm for six forty five tomorrow morning
+Remind me in forty minutes to take the washing out
+Remind me to call Amma at half past seven
+Message me when the build is done
+File a bug about the face freezing
+What is on my calendar on Saturday
+How much usage is left this week
+Merge the approved pull requests
+Show me the office health page
+Dilshan is speaking
+Call Bella's Kitchen and book a table for two
+Send the invoice to the client on Fiverr
+Open the Upwork proposal I wrote yesterday
+Ask the coordinator what the office is doing
+Kottawa is close to Maharagama
+I grew up near Homagama and Pannipitiya
+We drove from Colombo to Kandy last December
+The train from Ella to Nuwara Eliya is beautiful
+Galle Fort is busy on the weekend
+My cousin lives in Kurunegala
+We stopped in Dambulla and Sigiriya on the way
+Anuradhapura and Polonnaruwa are ancient cities
+Trincomalee and Batticaloa are on the east coast
+Jaffna is in the far north
+Negombo is near the airport at Katunayake
+Matara, Hambantota and Tangalle are in the south
+Ratnapura is famous for gems
+Badulla and Bandarawela are up in the hills
+I live in Melbourne now
+We went from Dandenong to Frankston on the weekend
+Take the train from Flinders Street to Box Hill
+Ballarat and Bendigo are an hour or two away
+The drive to Geelong takes about an hour
+Sydney, Brisbane, Adelaide and Perth
+Canberra is the capital of Australia
+We saw the Twelve Apostles on the Great Ocean Road
+Wollongong and Newcastle are near Sydney
+Cranbourne, Pakenham and Berwick are in the south east
+Docker Desktop is running on the office laptop
+Restart the Gitea runner after the update
+The pull request failed on the Windows CI job
+Run pytest with the dev requirements
+Push the branch and open a pull request
+Rebase onto main and fix the merge conflict
+The WLED controller has a new IP address
+Tailscale connects the two laptops
+Whisper turns my voice into text
+The Edge neural voice reads the reply
+The particle face shows listening and thinking
+Claude Opus writes the code and Sonnet reviews it
+Python, PowerShell and JavaScript
+The API key is stored in the dot env file
+FFmpeg renders the video at ten eighty by nineteen twenty
+The webhook posts JSON to the server
+MediaPipe tracks my hand in front of the webcam
+The ntfy push came through on my phone
+GitHub Actions and Gitea Actions both run the tests
+The ESP32 drives the desk motor
+LoRA fine tuning runs on this PC for free
+The word error rate went down after training
+Open Visual Studio Code in the ARVEX folder
+Check the Docker logs for the runner
+The disk on the office PC is nearly full
+Ninety nine, one hundred and three, two thousand and twenty six
+My number is never read out loud
+Zero seven seven, one two three, four five six seven
+The meeting starts at nine thirty sharp
+Tuesday, Wednesday, Thursday, Friday
+January, February, March, April
+Fifteen, fifty, sixteen, sixty
+Thirteen, thirty, fourteen, forty
+Kottu roti and string hoppers for dinner
+Wattalappan and kiribath at New Year
+Thank you, that's all for now

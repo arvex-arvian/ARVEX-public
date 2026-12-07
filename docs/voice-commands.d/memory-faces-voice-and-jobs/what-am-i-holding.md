@@ -1,0 +1,1 @@
+| "what am I holding?", "how do I look?" | With the camera on, ARVEX takes one photo (the face shows "Looking through your camera"), answers, and forgets the picture. With it off, it tells you how to turn it on. With `ARVEX_LOCAL_VISION_MODEL` set and local tools on, this also works offline on the local brain: the photo goes only to that model on this PC |

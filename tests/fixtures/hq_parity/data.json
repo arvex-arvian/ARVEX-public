@@ -1,0 +1,89 @@
+{
+ "generated_at": "2026-11-07T01:27:00+00:00",
+ "generated": "Sat 7 Nov, 12:27 pm",
+ "repo": "arvex/ARVEX",
+ "settings": {"repo": "arvex/ARVEX", "web": "https://gitea.example.ts.net", "budget_week": 400, "budget_5h": 60, "stop_at": 0.85, "paused": false},
+ "working_now": [
+  {"role": "Frontend developer", "group": "Building", "ref": 1501, "run": 9001, "workflow": "Office pipeline", "title": "Office #1501", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9001", "status": "in_progress", "minutes": 14},
+  {"role": "Code reviewer", "group": "Checking", "ref": 1502, "run": 9002, "workflow": "Office review", "title": "Office #1502", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9002", "status": "in_progress", "minutes": 6},
+  {"role": "QA tester", "group": "Checking", "ref": 1502, "run": 9003, "workflow": "Office review", "title": "Office #1502", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9003", "status": "queued", "minutes": 2},
+  {"role": "Security reviewer", "group": "Checking", "ref": 1520, "run": 9004, "workflow": "Office review", "title": "PR #1520", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9004", "status": "queued", "minutes": 2},
+  {"role": "Approver", "group": "Checking", "ref": 1522, "run": 9005, "workflow": "Office approve", "title": "PR #1522", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9005", "status": "queued", "minutes": 1},
+  {"role": "Developer (fix round)", "group": "Building", "ref": 1521, "run": 9006, "workflow": "Office revise", "title": "PR #1521", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9006", "status": "queued", "minutes": 1},
+  {"role": "Product manager", "group": "Planning", "ref": 1507, "run": 9007, "workflow": "Office plan", "title": "Office #1507", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9007", "status": "queued", "minutes": 1},
+  {"role": "Merge helper", "group": "Building", "ref": 1523, "run": 9008, "workflow": "Office merge", "title": "PR #1523", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9008", "status": "queued", "minutes": 1},
+  {"role": "Re-checker", "group": "Checking", "ref": 1524, "run": 9009, "workflow": "Office review", "title": "PR #1524", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9009", "status": "queued", "minutes": 0},
+  {"role": "Triage", "group": "Planning", "ref": 1506, "run": 9010, "workflow": "Office triage", "title": "Office #1506", "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/9010", "status": "queued", "minutes": 0}
+ ],
+ "busy_count": 2,
+ "queued_count": 8,
+ "robots_running": 4,
+ "tickets": [
+  {"number": 1501, "title": "Face glows when ARVEX hears its name", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1501", "stage": "Working now", "dev": "Finn", "owner": "frontend-developer", "working": ["Frontend developer"], "pr": null, "eta_text": "6 hours", "eta": "Sat 7 Nov, 6:30 pm", "eta_iso": "2026-11-07T07:30:00+00:00", "overdue": false, "priority": false, "kind": "Feature", "age_days": 1.2, "updated": "Sat 7 Nov, 12:10 pm"},
+  {"number": 1502, "title": "Phone app reconnects after sleep", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1502", "stage": "In review", "dev": "Ben", "owner": "", "working": ["Code reviewer", "QA tester"], "pr": 1520, "eta_text": "", "eta": "", "eta_iso": "", "overdue": false, "priority": false, "kind": "Bug", "age_days": 2.5, "updated": "Sat 7 Nov, 11:40 am"},
+  {"number": 1503, "title": "Weekly report card", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1503", "stage": "Waiting", "dev": "", "owner": "", "working": [], "pr": null, "eta_text": "", "eta": "", "eta_iso": "", "overdue": false, "priority": true, "kind": "Feature", "age_days": 0.8, "updated": "Sat 7 Nov, 9:02 am"},
+  {"number": 1504, "title": "Echo cancelling drops after a USB change", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1504", "stage": "Blocked", "dev": "", "owner": "", "working": [], "pr": null, "eta_text": "", "eta": "", "eta_iso": "", "overdue": false, "priority": false, "kind": "Bug", "age_days": 4.1, "updated": "Fri 6 Nov, 8:15 pm"},
+  {"number": 1505, "title": "Calendar reads the wrong time zone", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1505", "stage": "Failed", "dev": "Ava", "owner": "", "working": [], "pr": null, "eta_text": "", "eta": "", "eta_iso": "", "overdue": false, "priority": false, "kind": "Bug", "age_days": 3.0, "updated": "Sat 7 Nov, 11:47 am"},
+  {"number": 1506, "title": "Shorts upload log sync", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1506", "stage": "Waiting", "dev": "", "owner": "", "working": [], "pr": null, "eta_text": "1 day", "eta": "Fri 6 Nov, 4:27 pm", "eta_iso": "2026-11-06T05:27:00+00:00", "overdue": true, "priority": false, "kind": "Feature", "age_days": 5.6, "updated": "Fri 6 Nov, 2:00 pm"},
+  {"number": 1507, "title": "Sinhala greeting", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1507", "stage": "Waiting", "dev": "", "owner": "", "working": [], "pr": null, "eta_text": "", "eta": "", "eta_iso": "", "overdue": false, "priority": false, "kind": "Feature", "age_days": 0.3, "updated": "Sat 7 Nov, 10:30 am"}
+ ],
+ "stages": {"Working now": 1, "In review": 1, "Waiting": 3, "Blocked": 1, "Failed": 1},
+ "prs": [
+  {"number": 1520, "title": "Phone app reconnects after sleep", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1520", "state": "Waiting for review", "closes": [1502], "author": "office-bot", "age_hours": 7.5},
+  {"number": 1521, "title": "Briefing reads the weather first", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1521", "state": "Changes requested", "closes": [], "author": "office-bot", "age_hours": 31.0},
+  {"number": 1522, "title": "Louder wake chime", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1522", "state": "Ready to merge", "closes": [], "author": "office-bot", "age_hours": 2.0},
+  {"number": 1523, "title": "Echo check after a USB change", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1523", "state": "Ready to merge", "closes": [], "author": "office-bot", "age_hours": 1.5},
+  {"number": 1524, "title": "Timer skill says the time left", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1524", "state": "Waiting for review", "closes": [], "author": "office-bot", "age_hours": 5.0},
+  {"number": 1525, "title": "Quieter idle hum", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1525", "state": "Waiting for review", "closes": [], "author": "office-bot", "age_hours": 12.0},
+  {"number": 1526, "title": "Briefing skips empty calendar days", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1526", "state": "Fixing review comments", "closes": [], "author": "office-bot", "age_hours": 20.0},
+  {"number": 1527, "title": "Dark mode for the phone page", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1527", "state": "Waiting for review", "closes": [], "author": "office-bot", "age_hours": 0.5}
+ ],
+ "slowdowns": [
+  {"role": "Approver", "kind": "review", "why": "8 PRs waiting for review, the oldest 31 hours."},
+  {"role": "QA tester", "kind": "queue", "why": "Waiting for a free test runner (#1502): the laptop's CI queue is full."}
+ ],
+ "merged_today": [
+  {"number": 1510, "title": "Stuck sent-back PRs get one more fix round", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1510", "when": "Sat 7 Nov, 9:27 am"},
+  {"number": 1465, "title": "Brain: reliable tool calls from small models", "url": "https://gitea.example.ts.net/arvex/ARVEX/pulls/1465", "when": "Sat 7 Nov, 11:27 am"}
+ ],
+ "merged_by_day": [{"day": "Sun 1", "count": 31}, {"day": "Mon 2", "count": 44}, {"day": "Tue 3", "count": 27}, {"day": "Wed 4", "count": 52}, {"day": "Thu 5", "count": 38}, {"day": "Fri 6", "count": 19}, {"day": "Sat 7", "count": 2}],
+ "closed_by_day": [{"day": "Sun 1", "count": 22}, {"day": "Mon 2", "count": 35}, {"day": "Tue 3", "count": 30}, {"day": "Wed 4", "count": 41}, {"day": "Thu 5", "count": 29}, {"day": "Fri 6", "count": 17}, {"day": "Sat 7", "count": 1}],
+ "jobs_by_hour": [
+  {"hour": "13", "Building": 3, "Checking": 5, "Planning": 1}, {"hour": "14", "Building": 4, "Checking": 6, "Planning": 2},
+  {"hour": "15", "Building": 5, "Checking": 7, "Planning": 1}, {"hour": "16", "Building": 6, "Checking": 5, "Planning": 2},
+  {"hour": "17", "Building": 3, "Checking": 6, "Planning": 1}, {"hour": "18", "Building": 4, "Checking": 7, "Planning": 2},
+  {"hour": "19", "Building": 5, "Checking": 5, "Planning": 1}, {"hour": "20", "Building": 6, "Checking": 6, "Planning": 2},
+  {"hour": "21", "Building": 3, "Checking": 7, "Planning": 1}, {"hour": "22", "Building": 4, "Checking": 5, "Planning": 2},
+  {"hour": "23", "Building": 5, "Checking": 6, "Planning": 1}, {"hour": "0", "Building": 6, "Checking": 7, "Planning": 2},
+  {"hour": "1", "Building": 3, "Checking": 5, "Planning": 1}, {"hour": "2", "Building": 4, "Checking": 6, "Planning": 2},
+  {"hour": "3", "Building": 5, "Checking": 7, "Planning": 1}, {"hour": "4", "Building": 6, "Checking": 5, "Planning": 2},
+  {"hour": "5", "Building": 3, "Checking": 6, "Planning": 1}, {"hour": "6", "Building": 4, "Checking": 7, "Planning": 2},
+  {"hour": "7", "Building": 5, "Checking": 5, "Planning": 1}, {"hour": "8", "Building": 6, "Checking": 6, "Planning": 2},
+  {"hour": "9", "Building": 3, "Checking": 7, "Planning": 1}, {"hour": "10", "Building": 4, "Checking": 5, "Planning": 2},
+  {"hour": "11", "Building": 5, "Checking": 6, "Planning": 1}, {"hour": "12", "Building": 6, "Checking": 7, "Planning": 2}
+ ],
+ "failures": [
+  {"title": "Office #1505", "workflows": ["Office pipeline"], "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/8990", "when": "Sat 7 Nov, 11:47 am"},
+  {"title": "PR #1521", "workflows": ["CI", "Security"], "url": "https://gitea.example.ts.net/arvex/ARVEX/actions/runs/8991", "when": "Sat 7 Nov, 10:27 am"}
+ ],
+ "epics": [
+  {"number": 1200, "title": "YouTube Shorts", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1200", "done": 9, "total": 13, "earning": true, "eta": "Mon 9 Nov"},
+  {"number": 1201, "title": "ARVEX stability", "url": "https://gitea.example.ts.net/arvex/ARVEX/issues/1201", "done": 4, "total": 7, "earning": false, "eta": "Sun 8 Nov"}
+ ],
+ "spend": {
+  "last_5h": 30.91, "today": 12.34, "since_reset": 272.5, "rolling_7d": 309.2,
+  "week_reset": "Mon 2 Nov, 10:00 am", "next_reset": "Mon 9 Nov, 10:00 am",
+  "budget_week": 400, "budget_5h": 60, "stop_at": 0.85, "plan_used": null,
+  "by_day": [{"day": "Sun 1", "usd": 41.2}, {"day": "Mon 2", "usd": 55.0}, {"day": "Tue 3", "usd": 38.7}, {"day": "Wed 4", "usd": 60.3}, {"day": "Thu 5", "usd": 44.9}, {"day": "Fri 6", "usd": 32.4}, {"day": "Sat 7", "usd": 12.34}],
+  "by_hour": [
+   {"hour": "13", "usd": 0.4}, {"hour": "14", "usd": 0.7}, {"hour": "15", "usd": 1.0}, {"hour": "16", "usd": 1.3}, {"hour": "17", "usd": 1.6}, {"hour": "18", "usd": 0.4},
+   {"hour": "19", "usd": 0.7}, {"hour": "20", "usd": 1.0}, {"hour": "21", "usd": 1.3}, {"hour": "22", "usd": 1.6}, {"hour": "23", "usd": 0.4}, {"hour": "0", "usd": 0.7},
+   {"hour": "1", "usd": 1.0}, {"hour": "2", "usd": 1.3}, {"hour": "3", "usd": 1.6}, {"hour": "4", "usd": 0.4}, {"hour": "5", "usd": 0.7}, {"hour": "6", "usd": 1.0},
+   {"hour": "7", "usd": 1.3}, {"hour": "8", "usd": 1.6}, {"hour": "9", "usd": 0.4}, {"hour": "10", "usd": 0.7}, {"hour": "11", "usd": 1.0}, {"hour": "12", "usd": 1.3}
+  ],
+  "by_group_24h": {"Building": 21.4, "Checking": 9.8, "Planning": 3.1},
+  "by_role_24h": [{"role": "Developer", "usd": 14.2}, {"role": "Code reviewer", "usd": 6.3}]
+ },
+ "warnings": ["Cost scan stopped early: job list page 3 not read (TimeoutError)."],
+ "baseline": {"when": "27 Oct, 10am to 12:40am", "prs_merged": 84, "tickets_done": 78, "tickets_per_day": 100, "per_day_when": "around 28 Oct"}
+}

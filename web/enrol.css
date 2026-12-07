@@ -1,0 +1,112 @@
+/* The voice enrolment card (#255), over the lower part of the face. Look and motion numbers live here. */
+:root {
+  --enrol-face-dim: 0.55;  /* face opacity under the card */
+  --enrol-bg: rgba(2, 10, 18, 0.9);
+  --enrol-edge: var(--accent);
+  --enrol-sentence-size: clamp(28px, 3.2vw, 56px);  /* about 46 px on 1080p, readable from 2 to 3 m */
+  --enrol-label-size: clamp(16px, 1.3vw, 24px);
+  --enrol-good: #4dffb5;  /* the green of the online dot */
+  --enrol-retry: #ffc27a;  /* soft amber-peach: not the thinking orange, not alarm red */
+  --enrol-rec: var(--notes-red, #ff4d5e);  /* recording is the same red as "Taking notes" */
+  --enrol-drop: var(--accent-listen);
+  --enrol-meter-off: rgba(70, 200, 255, 0.15);
+  --enrol-meter-on: var(--state-accent);
+  --enrol-hot: #e6fbff;  /* the top segments turn white, never red */
+  --enrol-open: 300ms;
+  --enrol-swap: 220ms;
+}
+
+.enrol {
+  position: fixed;
+  top: 54vh;
+  bottom: 6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(960px, 92vw);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px 28px;
+  background: var(--enrol-bg);
+  border: 1px solid var(--enrol-edge);
+  border-radius: 12px;
+  color: var(--ink);
+  z-index: 22;
+  animation: enrol-in var(--enrol-open) ease-out;
+}
+.enrol[hidden] { display: none; }
+.enrol.instant { animation: none; }
+.enrol.dropping { border-style: dashed; border-color: var(--enrol-drop); box-shadow: inset 0 0 40px rgba(139, 234, 255, 0.25); }
+@keyframes enrol-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+body.enrolling #face { opacity: var(--enrol-face-dim); transition: opacity 300ms ease; }
+body.enrolling .subtitles, body.enrolling .keys { display: none; }
+
+.enrol-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: var(--enrol-label-size); }
+.enrol-progress { letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+.enrol-dots { display: flex; gap: 10px; }
+.enrol-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--ink-dim); box-sizing: border-box; }
+.enrol-dot.done { background: var(--enrol-good); border-color: var(--enrol-good); }
+.enrol-dot.current { border: 2px solid var(--accent-listen); animation: enrol-breathe 2.4s ease-in-out infinite; }
+@keyframes enrol-breathe { 50% { box-shadow: 0 0 10px 3px rgba(139, 234, 255, 0.5); } }
+
+.enrol-rec { display: inline-flex; align-items: center; gap: 8px; color: var(--enrol-rec); letter-spacing: 0.1em; text-transform: uppercase; }
+.enrol-rec[hidden] { display: none; }
+.enrol-rec-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--enrol-rec); animation: enrol-breathe-rec 1.6s ease-in-out infinite; }
+@keyframes enrol-breathe-rec { 50% { box-shadow: 0 0 12px 4px rgba(255, 77, 94, 0.6); } }
+
+.enrol-sentence {
+  margin: 0;
+  min-height: 2.4em;
+  text-align: center;
+  font-size: var(--enrol-sentence-size);
+  font-weight: 300;
+  line-height: 1.2;
+  animation: enrol-swap var(--enrol-swap) ease-out;
+}
+@keyframes enrol-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.enrol-meter { display: flex; gap: 4px; height: 22px; }
+.enrol-meter[hidden] { display: none; }
+.enrol-seg { flex: 1; border-radius: 6px; background: var(--enrol-meter-off); }
+.enrol-meter.live .enrol-seg.on { background: var(--enrol-meter-on); box-shadow: 0 0 8px var(--enrol-meter-on); }
+.enrol-meter.live .enrol-seg.hot { background: var(--enrol-hot); }
+.enrol-meter:not(.live) .enrol-seg { opacity: 0.15; }
+
+.enrol-result {
+  margin: 0;
+  min-height: 1.6em;
+  text-align: center;
+  font-size: var(--enrol-label-size);
+  animation: enrol-result 200ms ease-out;
+}
+.enrol-result[data-kind="good"]::before { content: "\2713\00a0"; color: var(--enrol-good); }
+.enrol-result[data-kind="good"] { color: var(--enrol-good); }
+.enrol-result[data-kind="retry"]::before { content: "!\00a0"; }
+.enrol-result[data-kind="retry"] { color: var(--enrol-retry); }
+.enrol-result[data-kind^="verdict-"] { font-size: calc(var(--enrol-label-size) * 1.8); letter-spacing: 0.12em; text-transform: uppercase; }
+.enrol-result[data-kind="verdict-strong"] { color: var(--enrol-good); }
+.enrol-result[data-kind="verdict-ok"] { color: var(--accent); }
+.enrol-result[data-kind="verdict-weak"] { color: var(--enrol-retry); }
+@keyframes enrol-result { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+
+.enrol-bars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 40px; }
+.enrol-bars[hidden] { display: none; }
+.enrol-bars span { width: 14px; border-radius: 3px; background: var(--enrol-meter-off); }
+.enrol-bars span:nth-child(1) { height: 14px; }
+.enrol-bars span:nth-child(2) { height: 26px; }
+.enrol-bars span:nth-child(3) { height: 38px; }
+.enrol-bars span.on { background: var(--ink); }
+
+.enrol-buttons { display: flex; justify-content: center; gap: 14px; }
+.enrol-buttons .memory-btn { min-width: 120px; font-size: var(--enrol-label-size); }
+.enrol-buttons .memory-btn.primary { background: rgba(70, 200, 255, 0.2); }
+.enrol-buttons .memory-btn:disabled { opacity: 0.6; cursor: default; }
+.enrol-hint { margin: 0; text-align: center; font-size: 15px; color: var(--ink-dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .enrol, .enrol-sentence, .enrol-result { animation: none; }
+  .enrol-dot.current, .enrol-rec-dot { animation: none; }
+  body.enrolling #face { transition: none; }
+}

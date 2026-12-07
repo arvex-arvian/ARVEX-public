@@ -1,0 +1,1 @@
+| "delete today's standup notes", "delete my standup notes", "delete notes from Tuesday", "delete the last meeting notes" | Names the meeting and its day, then deletes the notes file only after the full "yes, do it". By day, the newest meeting of that day goes. "Delete my notes" on its own is still the memory wipe |

@@ -1,0 +1,1 @@
+| "any new gigs?", "read me the best gigs", "what gigs came in today?" | The best gigs of the last day from the hourly gig check (Upwork, Fiverr and Freelancer alert emails): title, site, matching service and score out of 100. A Freelancer contest says "contest" instead of the service |

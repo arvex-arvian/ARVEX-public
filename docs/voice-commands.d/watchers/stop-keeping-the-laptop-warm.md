@@ -1,0 +1,1 @@
+| "stop keeping the laptop warm" / "don't keep the laptops warm" | Both laptops stop restarting their Remote Control sessions; PRIVATE hears it within a minute. Kept after a restart. Needs your voice when voice lock is on. If `ARVEX_RC_KEEPWARM=off` is in `.env` it says so |

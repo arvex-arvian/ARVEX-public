@@ -1,0 +1,4 @@
+yes
+no
+anything-else-or-silence-for-10
+yes-do-it

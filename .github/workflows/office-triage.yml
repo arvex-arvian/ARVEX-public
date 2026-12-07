@@ -1,0 +1,127 @@
+# Triage: the delivery lead keeps the board clean. It closes duplicates and tickets
+# not worth doing (always with a reason), flags stale or stuck tickets, and sets the
+# build order with "priority: high". Runs after each ideas run and every 3 hours.
+# See docs/automation.md, "Triage".
+name: Office triage
+
+on:
+  schedule:
+    - cron: "30 */3 * * *"
+  workflow_run:
+    workflows: [Office ideas]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: office-triage
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+
+jobs:
+  triage:
+    # Dilshan can always press Run; the automatic runs only happen with the autopilot on,
+    # and after an ideas run only when its product manager step ran (not when the run skipped itself).
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.actor == (vars.OFFICE_OWNER || github.repository_owner)) ||
+      (startsWith(vars.OFFICE_AUTOPILOT, 'true') && (github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    permissions: { contents: read, issues: write, pull-requests: read, actions: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Decide whether to run
+        id: gate
+        env:
+          OFFICE_BUDGET_5H_USD: "0"
+          # Full Max week (Dilshan, 28 Oct): no dollar stop; the real plan limit and the breaker stop work, and the usage watch (#994) warns at 70% and 90%.
+          OFFICE_BUDGET_WEEK_USD: "0"
+          OFFICE_BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP || '0.85' }}
+        run: |
+          paused=$(gh issue list --repo "$REPO" --state open --label office-paused --limit 1 --json number -q 'length')
+          if [ "$paused" -gt 0 ]; then
+            echo "Office is paused (usage safety), no triage."
+            exit 0
+          fi
+          # The same Claude budget the manager keeps to; only Dilshan pressing Run skips it.
+          budget=$(python scripts/office_manager.py --budget-check)
+          if [ -n "$budget" ] && [ "$GITHUB_ACTOR" != "$OFFICE_OWNER" ]; then
+            echo "$budget"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            # Nothing to triage if no issue changed in the last 3 hours (the time since the last scheduled run).
+            changed=$(gh issue list --repo "$REPO" --state all --limit 1 --json number \
+                        --search "updated:>=$(date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ)" -q 'length')
+            [ "$changed" -gt 0 ] || { echo "No issue changed in the last 3 hours, no triage."; exit 0; }
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            # Only after an ideas run whose product manager step ran (not one that skipped itself);
+            # that step may still have filed nothing, which the delivery lead then sees on the board.
+            ran=$(gh run view "${{ github.event.workflow_run.id }}" --repo "$REPO" --json jobs \
+                    -q '[.jobs[].steps[] | select(.name == "Product manager files ideas" and .conclusion == "success")] | length')
+            [ "$ran" -gt 0 ] || { echo "The ideas run skipped its product manager, no triage."; exit 0; }
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - name: Snapshot the board
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          mkdir -p .office
+          {
+            echo "## Open issues (number, title, author, labels, last update, comments)"
+            gh issue list --repo "$REPO" --state open --limit 300 \
+              --json number,title,author,labels,updatedAt,comments,milestone \
+              -q '.[] | "#\(.number) \(.title) | by \(.author.login) | [\([.labels[].name] | join(", "))] | \(.milestone.title // "no milestone") | updated \(.updatedAt) | \(.comments | length) comments"'
+            echo "## Open PRs and the tickets they close"
+            gh pr list --repo "$REPO" --state open --limit 100 --json number,title,body \
+              -q '.[] | "#\(.number) \(.title) | closes: \([(.body // "") | scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#([0-9]+)") | "#" + .[0]] | join(", "))"'
+            echo "## Closed in the last 14 days"
+            gh issue list --repo "$REPO" --state closed --search "closed:>=$(date -u -d '14 days ago' +%Y-%m-%d)" \
+              --limit 200 --json number,title -q '.[] | "#\(.number) \(.title)"'
+          } > .office/board.md
+          wc -l .office/board.md
+          # Create the labels only if they are missing, so their colours and text stay as set.
+          gh label create "priority: high" --repo "$REPO" --color b60205 \
+            --description "Build next; set by the delivery lead" >/dev/null 2>&1 || true
+          gh label create needs-info --repo "$REPO" --color d876e3 \
+            --description "The delivery lead needs more detail before this can be built" >/dev/null 2>&1 || true
+          gh label create blocked --repo "$REPO" --color 5319e7 \
+            --description "Waiting on something outside the office" >/dev/null 2>&1 || true
+      - name: Delivery lead triages the board
+        uses: ./.github/actions/role
+        if: steps.gate.outputs.run == 'true'
+        with:
+          role: delivery-lead
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(python scripts/triage_action.py:*)"
+          max_turns: "40"
+          task: |
+            Triage the ARVEX ticket board. A snapshot is in .office/board.md; read CLAUDE.md and docs/automation.md
+            for how the office works, and the code (arvex/, web/) when you need to check whether a ticket is
+            already done. Look deeper with gh issue view where you need to.
+            Follow your role's four steps (duplicates, not worth doing, stale or stuck, build order) and its rules.
+            Make every change with python scripts/triage_action.py (label, close or comment; the script writes
+            the comment text, you pick the kind; run it with --help).
+            It refuses what your rules forbid; when it refuses, leave that ticket and move on.
+            Finish with your short summary.

@@ -1,0 +1,1 @@
+| "Arvex" (or "Arvex, wake up") while asleep | Wakes it: the sand sweeps the side screens again and the face forms as it flows in (on one screen the face just forms), and it listens straight away (no opening music to wait through). "Arvex, what's the time" wakes it and answers |

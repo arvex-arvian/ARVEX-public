@@ -1,0 +1,112 @@
+/* ---- timers and alarms (#92): one dock on the left, the same on every face design ---- */
+:root {
+  --timer-size: clamp(96px, 10vmin, 150px);
+  --timer-left: 4vw;
+  --timer-top: 30vh;
+  --timer-gap: 18px;
+  --timer-color: var(--accent);
+  --timer-soon: #e6fbff;
+  --timer-done: var(--accent-listen);
+  --timer-track: rgba(70, 200, 255, 0.16);
+  --timer-backing: rgba(2, 6, 12, 0.6);
+  --timer-fade: 300ms;
+  --stopwatch-track: rgba(70, 200, 255, 0.32);
+  --stopwatch-dot: var(--timer-soon);
+  --stopwatch-dot-r: 4;  /* SVG units, ring r = 44 */
+  --stopwatch-sweep: 60s;
+  --stopwatch-hold: 2500ms;
+  --stopwatch-fade: 400ms;
+  --timer-label: 13px;
+  --timer-label-width: 180px;
+  --timer-chip: 16px;
+}
+.timers {
+  position: fixed;
+  left: var(--timer-left);
+  top: var(--timer-top);
+  display: flex;
+  flex-direction: column;
+  gap: var(--timer-gap);
+  pointer-events: none;
+  opacity: 0.8;
+  transition: opacity 300ms ease;
+}
+.timers[hidden] { display: none; }
+body[data-state="listening"] .timers, body[data-state="speaking"] .timers { opacity: 0.95; }
+body[data-state="sleeping"] .timers { opacity: 0.35; }  /* a pasta timer stays readable after "go to sleep" */
+.timer { display: flex; flex-direction: column; align-items: center; width: var(--timer-size); animation: timer-in var(--timer-fade) ease-out; }
+.timer-disc {
+  position: relative;
+  width: var(--timer-size);
+  height: var(--timer-size);
+  border-radius: 50%;
+  background: var(--timer-backing);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.timer-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.timer-ring circle { fill: none; }
+.timer-track { stroke: var(--timer-track); stroke-width: 3.5; }
+.timer-arc { stroke: var(--timer-color); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.timer-glow { stroke: var(--timer-color); stroke-width: 9; opacity: 0.18; transition: stroke-dashoffset 1s linear; }
+.timer-num {
+  position: relative;
+  font-family: var(--mono);
+  font-size: calc(var(--timer-size) * 0.26);
+  color: #e6fbff;
+  text-shadow: 0 0 10px rgba(70, 200, 255, 0.6);
+}
+.timer.soon .timer-arc, .timer.soon .timer-glow { stroke: var(--timer-soon); }
+.timer-label {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: var(--timer-label);
+  letter-spacing: 0.2em;
+  color: var(--ink-dim);
+  text-transform: uppercase;
+  max-width: var(--timer-label-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timer-chip {
+  padding: 6px 14px;
+  border: 1px solid var(--timer-color);
+  border-radius: 999px;
+  background: var(--timer-backing);
+}
+.timer-chip .timer-num { font-size: var(--timer-chip); }
+.timer.alarm:has(.timer-chip) .timer-label { display: none; }
+.timer-more { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); letter-spacing: 0.2em; }
+.timer.gone { opacity: 0; transition: opacity var(--timer-fade); }
+.timer.done .timer-track { stroke: var(--timer-done); }
+.timer.done { animation: timer-breathe 700ms ease-in-out 3, timer-out 400ms ease-in 2100ms forwards; }
+/* the stopwatch (#708): a full ring and a dot going round once a minute, so it never reads as a countdown */
+.stopwatch-track { stroke: var(--stopwatch-track); stroke-width: 3.5; transition: stroke 200ms; }
+.stopwatch-dot { fill: var(--stopwatch-dot); r: calc(var(--stopwatch-dot-r) * 1px); }
+.stopwatch-sweep {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: stopwatch-sweep var(--stopwatch-sweep) linear infinite;
+}
+.timer.stopwatch .timer-num { font-size: calc(var(--timer-size) * 0.24); }
+.timer.stopwatch .timer-num.long { font-size: calc(var(--timer-size) * 0.18); }
+.timer.stopped .stopwatch-sweep { animation-play-state: paused; }
+.timer.stopped .stopwatch-track { stroke: var(--timer-done); }
+.timer.stopped { animation: timer-out var(--stopwatch-fade) ease-in var(--stopwatch-hold) forwards; }
+@keyframes stopwatch-sweep { to { transform: rotate(360deg); } }
+@keyframes timer-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes timer-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+@keyframes timer-out { to { opacity: 0; } }
+@media (max-aspect-ratio: 3/4) {
+  .timers { --timer-size: 72px; top: 72px; flex-direction: row; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer, .timer.done { animation: none; }
+  .timer.gone { transition: opacity 200ms; }
+  .stopwatch-sweep { display: none; }
+  .stopwatch-track { transition: none; }
+  .timer.stopped { animation: timer-out 200ms ease-in var(--stopwatch-hold) forwards; }
+  .timers { transition: opacity 200ms; }
+}

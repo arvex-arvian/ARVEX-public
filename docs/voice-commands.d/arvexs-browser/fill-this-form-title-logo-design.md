@@ -1,0 +1,1 @@
+| "fill this form: title Logo design, rate thirty dollars an hour" | Claude reads the page and fills the fields from what you said, after one yes. It names the fields it filled and skipped, never the values, and leaves passwords, card details, codes and CAPTCHAs for you |

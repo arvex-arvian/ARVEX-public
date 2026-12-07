@@ -1,0 +1,1 @@
+| "close all screens", "turn off all my screens", "all screens off" | Closes every ARVEX screen, the face too. ARVEX keeps running and listening for its name; "Arvex" opens them all again with the startup sand. ("Close the other screens" keeps the face and closes only the side screens) |

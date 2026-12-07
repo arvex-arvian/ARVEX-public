@@ -1,0 +1,25 @@
+# Test and lint tools. Tests never need a mic, speakers, a GPU or a real API key,
+# so the heavy speech-recognition package is left out here.
+anthropic>=2.3,<3
+aiohttp>=3.14.5,<4
+edge-tts>=7.3.1,<8
+numpy>=2.2.6
+rapidfuzz>=3.14.5,<4
+pypdf>=6.21.2,<7
+tomli>=2.5.0,<3; python_version < "3.11"  # tomllib backport for Python 3.10
+pytest>=9.1.1
+pytest-asyncio>=1.4.0
+ruff>=0.17.2
+# Windows job stops and the watchers use psutil (same pin as requirements.txt); the Windows tests need it
+psutil>=5.9.8,<8
+# Nova's corner host for the long video is drawn with Pillow (requirements.txt); without it those tests skip
+Pillow>=12.3.0,<14
+# ffmpeg for the real-render Short test (#1492), so render.probe() reads a real MP4 in CI (same pin as requirements.txt)
+imageio-ffmpeg>=0.6.0,<1
+# Windows has no time zone database; the office quiet-hours tests need one.
+tzdata; sys_platform == "win32"
+# The two Apify Actors' own test suites (#1073, dilshans-requests/earning/round-2/apify) run in CI too.
+# These are the Actors' pins; ARVEX itself never imports them.
+apify>=3.0.0,<5.0.0
+httpx>=0.27.0
+cryptography>=44.0.1

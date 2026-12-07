@@ -1,0 +1,1 @@
+| "what's the autopilot plan?" / "what's today's autopilot plan?" / "which jobs run today?" | The jobs running today and any held back, with why: "Today: the gig check, the email check, the sales check. No Short: you said skip it today." Before 7 AM: "Today's plan isn't made yet" |

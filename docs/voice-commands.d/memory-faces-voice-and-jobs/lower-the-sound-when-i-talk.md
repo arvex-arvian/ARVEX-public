@@ -1,0 +1,1 @@
+| "lower the sound when I talk", "stop lowering the sound when I talk", "are you lowering the sound?" | Turns the sound down while you talk to ARVEX and puts it back after. Remembered after a restart. Same as `ARVEX_TV_DUCK`. A plain "turn the sound down" still just lowers the volume |

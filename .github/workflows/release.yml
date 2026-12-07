@@ -1,0 +1,157 @@
+# Cuts a release. office-release.yml starts it as soon as a new feature or fix
+# merges, the COO starts it for a finished phase (see the release policy in
+# .claude/agents/release-manager.md), and you can click Run in the Actions tab any time. The release manager writes
+# the changelog and bumps the version, the technical writer updates the docs and
+# opens the release PR, and the review desk and approver review it. Once it is
+# approved and merged, publish-release.yml tags it and publishes the GitHub release.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example 0.2.0
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  release-manager:
+    # Dilshan, or the office (office-release.yml and the COO run as github-actions[bot]).
+    if: github.actor == (vars.OFFICE_OWNER || github.repository_owner) || (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor)))
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - name: Check version
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a version like 0.2.0"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: Check it is new
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::v$VERSION is already released"; exit 1; fi
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,headRefName \
+            -q '.[] | select(.headRefName | startswith("release/")) | "#\(.number)"')
+          if [ -n "$open" ]; then echo "::error::A release PR is already open: $open"; exit 1; fi
+          # A failed earlier run can leave the branch behind without a PR; start it fresh.
+          if git ls-remote --exit-code --heads origin "release/$VERSION" >/dev/null; then
+            git push origin --delete "release/$VERSION"; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - uses: ./.office/.github/actions/role
+        with:
+          role: release-manager
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Edit,Write,Bash(git:*),Bash(python -m pytest:*),Bash(python3 -m pytest:*),Bash(python scripts/changelog_fragments.py --build:*),Bash(python3 scripts/changelog_fragments.py --build:*),Bash(ruff:*),Bash(pip install -r:*),Bash(gh pr list:*),Bash(gh pr view:*)"
+          max_turns: "40"
+          task: |
+            Prepare release ${{ env.VERSION }}. Create branch release/${{ env.VERSION }}. Add the
+            "## [${{ env.VERSION }}] - <today>" entry to CHANGELOG.md from the PRs merged since the last tag, written
+            for Dilshan, with the install steps and the link to docs/TESTING.md like the 0.0.1 entry. Set the version
+            to ${{ env.VERSION }} in pyproject.toml and arvex/__init__.py, update docs/TESTING.md if this release adds
+            something to try, run the checks, commit and git push -u origin release/${{ env.VERSION }}.
+            Do not open the PR yet; the technical writer goes next.
+      # An AI run that stops early still exits 0 (#1245, run 13100), so the branch is the proof it finished.
+      # "Check it is new" removed any old branch, so whatever is there now came from this run.
+      - name: Check the release branch was pushed
+        run: |
+          if ! git ls-remote --exit-code origin "refs/heads/release/$VERSION" >/dev/null; then
+            echo "::error::The release manager ended without pushing release/$VERSION. Its last message is in the log above."; exit 1; fi
+
+  technical-writer:
+    needs: release-manager
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write }
+    outputs:
+      pr_number: ${{ steps.pr.outputs.pr_number || '0' }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "release/${{ inputs.version }}", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      - id: role
+        uses: ./.office/.github/actions/role
+        with:
+          role: technical-writer
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Edit,Write,Bash(git:*),Bash(gh pr create:*),Bash(gh pr view:*)"
+          max_turns: "30"
+          json_schema: '{"type":"object","properties":{"pr_number":{"type":"integer"}},"required":["pr_number"]}'
+          task: |
+            You are on branch release/${{ env.VERSION }}. Update README.md and docs/ for anything in this release that
+            changes setup, configuration or how the owner uses ARVEX. Check that the "What ARVEX can do" list in README.md
+            names every feature in this release and nothing that isn't merged. Commit and push if you changed anything.
+            Then open the release PR with gh pr create, titled "Release ${{ env.VERSION }}", with the changelog entry as the body.
+            Return the new PR number as pr_number.
+      # The release PR is found by its branch, not by what the writer said: a writer run can end in an
+      # error after opening the PR, or say it is done without opening one (#991). Either way the review
+      # still runs, and a branch with a changelog entry but no PR gets its PR opened here.
+      - id: pr
+        if: ${{ !cancelled() }}
+        run: |
+          branch="release/$VERSION"
+          # Same-repo PRs only: anyone can open a PR from a fork branch with the same name, and the
+          # review desk runs with the office's secrets (office-review-pr.yml refuses forks too).
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number,headRepositoryOwner \
+            -q '[.[] | select(.headRepositoryOwner.login == env.GITHUB_REPOSITORY_OWNER)][0].number // empty')
+          if [ -n "$number" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" -q .head.repo.full_name)" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::#$number is not from this repository."; exit 1; fi
+          if [ -z "$number" ]; then
+            git fetch -q origin "$branch" && git checkout -q -f FETCH_HEAD
+            # The notes script comes from main, not from the branch an AI role just edited.
+            if [ "$(python3 -I .office/scripts/release_notes.py --notes "$RUNNER_TEMP/notes.md")" != "$VERSION" ]; then
+              echo "::error::No release PR, and $branch has no $VERSION changelog entry to open one from."; exit 1; fi
+            url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "${{ github.event.repository.default_branch }}" \
+              --head "$branch" --title "Release $VERSION" --body-file "$RUNNER_TEMP/notes.md")
+            number="${url##*/}"
+            echo "::warning::The technical writer didn't open the release PR, so it was opened here: #$number"
+          fi
+          echo "pr_number=$number" >> "$GITHUB_OUTPUT"
+
+  # A PR the office opens gets no automatic review, so run the review desk here.
+  # The approver's APPROVE lets auto-merge merge it; merging publishes the release.
+  review:
+    needs: technical-writer
+    # Also after a failed writer run, as long as the release PR exists (#991).
+    if: ${{ !cancelled() && needs.technical-writer.outputs.pr_number != '0' && needs.technical-writer.outputs.pr_number != '' }}
+    # actions and checks: the review desk starts CI if nothing did and the approver reads it (#503).
+    permissions: { contents: write, pull-requests: write, issues: write, actions: write, checks: read }
+    # One review desk per PR at a time on our own Gitea (#123): a second ask waits, then finds the verdict
+    # on that commit and stops. On GitHub each run keeps a group of its own, as before.
+    concurrency:
+      group: ${{ github.server_url != 'https://github.com' && format('review-desk-{0}', needs.technical-writer.outputs.pr_number) || format('review-desk-run-{0}', github.run_id) }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/office-review.yml
+    with:
+      pr_number: ${{ fromJSON(needs.technical-writer.outputs.pr_number) }}
+    secrets: inherit

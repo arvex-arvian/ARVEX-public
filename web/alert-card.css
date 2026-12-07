@@ -1,0 +1,144 @@
+/* The TV's alert cards (web/alert-card.js, #84), ui-designer's tokens. TV size is body.tv: the main face once the
+   server sends it an alert, a side screen that is the TV, or the face's "TV mode" layout. They sit in the right column, clear of the 30vw-70vw
+   band where the eyes and core are, use only opacity and transform for motion, and have no backdrop-filter. */
+:root {
+  --tv-safe-x: 30vw;              /* keep 30vw..70vw clear: eyes and core */
+  --alert-top: 13vh;
+  --alert-right: 4vw;
+  --alert-width: min(460px, calc(var(--tv-safe-x) - var(--alert-right)));  /* PC; never into the centre band */
+  --alert-gap: 1.2vh;
+  --alert-bg: rgba(2, 6, 12, 0.86);          /* ink on bg is about 17:1 */
+  --alert-edge: rgba(70, 200, 255, 0.55);
+  --alert-tone: rgb(70, 200, 255);           /* normal: cyan, fixed, so a card never looks like a face state */
+  --alert-bad: var(--danger, #ff6b6b);
+  --alert-good: #4cd58a;
+  --alert-ink: #e6fbff;
+  --alert-private-ink: var(--alert-ink);     /* "N new alerts · time", no tone colour */
+  --alert-dim: #a0dcf5;                       /* time and the "Last alert" line */
+  --alert-radius: 14px;
+  --alert-pad: 1.4vh 1.6vw;
+  --alert-title: clamp(22px, 1.8vw, 40px);   /* PC */
+  --alert-body: clamp(18px, 1.4vw, 30px);    /* PC */
+  --alert-lines: 3;                           /* newest card; older ones are 1 row */
+  --alert-bar: 0.4vh;
+  --alert-in: 280ms;
+  --alert-out: 300ms;                         /* keep in step with OUT_MS in alert-card.js */
+  --alert-swell: 1.2s;
+  --alert-urgent-breath: 2.4s;                /* keep at 1.2 s or more */
+  --alert-shift: 24px;
+}
+body.tv, body[data-layout="tv"] {           /* "TV mode" (#83) gets the TV size before any alert comes */
+  --alert-width: calc(var(--tv-safe-x) - var(--alert-right));  /* 26vw: the right column ends at 70vw */
+  --alert-title: 4.6vh;                       /* about 99 px on a 4K TV */
+  --alert-body: 4vh;                          /* the spec's 4% minimum, also for the time */
+}
+body.tv { --strip-size: 4vh; }                /* the PC strip too once this face is the TV; "TV mode" keeps its 3.4vh */
+
+.alert-stack {
+  position: fixed;
+  top: var(--alert-top);
+  right: var(--alert-right);
+  z-index: 27;                                /* over the list card (26), under confirm (28) and notes (30) */
+  width: var(--alert-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--alert-gap);
+  pointer-events: none;
+  font-family: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+}
+.alert-card {
+  position: relative;
+  box-sizing: border-box;
+  max-height: 40vh;
+  padding: var(--alert-pad);
+  overflow: hidden;
+  border: 1px solid var(--alert-edge);
+  border-radius: var(--alert-radius);
+  background: var(--alert-bg);
+  color: var(--alert-ink);
+  animation: alert-in var(--alert-in) ease-out backwards;
+  transition: max-height var(--alert-out) ease-in, opacity var(--alert-out) ease-in,
+              transform var(--alert-out) ease-in, padding var(--alert-out) ease-in;
+}
+.alert-card[data-tone="bad"] { --alert-tone: var(--alert-bad); border-color: var(--alert-bad); }
+.alert-card[data-tone="good"] { --alert-tone: var(--alert-good); border-color: var(--alert-good); }
+.alert-card::after {                          /* the glow: only its opacity ever moves */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 1.6vh var(--alert-tone);
+  opacity: 0.55;
+  animation: alert-swell var(--alert-swell) ease-in-out;
+  pointer-events: none;
+}
+.alert-card.urgent::after { animation: alert-breathe var(--alert-urgent-breath) ease-in-out infinite; }
+
+.alert-head { display: flex; align-items: baseline; gap: 0.5em; font-size: var(--alert-title); font-weight: 600; }
+.alert-glyph { color: var(--alert-tone); }
+.alert-title {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.alert-card[data-tone="bad"] .alert-title, .alert-card[data-tone="good"] .alert-title { color: var(--alert-tone); }
+.alert-card.private .alert-title { font-size: var(--alert-body); font-weight: 400; color: var(--alert-private-ink); }
+.alert-time { color: var(--alert-dim); font-size: var(--alert-body); font-weight: 400; font-variant-numeric: tabular-nums; }
+.alert-body {
+  margin: 0.4em 0 0;
+  max-height: calc(var(--alert-body) * 1.25 * var(--alert-lines));
+  font-size: var(--alert-body);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: var(--alert-lines);
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: max-height 250ms ease, opacity 250ms ease, margin 250ms ease;
+}
+.alert-bar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--alert-bar); transition: opacity 250ms ease; }
+.alert-fill {
+  height: 100%;
+  background: var(--alert-tone);
+  transform-origin: left;
+  animation: alert-drain var(--alert-hold, 20s) linear var(--alert-delay, 0ms) forwards;
+}
+
+/* Compact: the older cards, and every card while a list or confirm card has the same column. */
+.alert-card:not(.full) .alert-body,
+body.confirming .alert-card .alert-body,
+body:has(.list-card.on) .alert-card .alert-body { max-height: 0; margin: 0; opacity: 0; }
+.alert-card:not(.full) .alert-bar,
+body.confirming .alert-card .alert-bar,
+body:has(.list-card.on) .alert-card .alert-bar { opacity: 0; }
+
+/* Out: into the "Last alert" line. Dismissed cards slide right first. */
+.alert-card.out { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; animation: none; }
+.alert-card.out.dismissed { transform: translateX(16px); }
+
+.keys-alert { display: none; }
+body.alerting .keys-alert { display: inline; }
+
+@keyframes alert-in { from { opacity: 0; transform: translateX(var(--alert-shift)); } }
+@keyframes alert-swell { 50% { opacity: 0.9; } }
+@keyframes alert-breathe { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }  /* never off, never a blink */
+@keyframes alert-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes alert-fade { from { opacity: 0; } }
+
+@media (max-aspect-ratio: 3/4) {
+  .alert-stack { left: 4vw; right: 4vw; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert-card { animation: alert-fade 200ms linear backwards; transition: opacity 200ms linear; }
+  .alert-card.out { animation: none; }
+  .alert-card.out.dismissed { transform: none; }
+  .alert-card::after { animation: none; }
+  .alert-card.urgent::after { animation: none; opacity: 1; }  /* steady edge */
+  .alert-body { transition: none; }
+  .alert-fill { animation-timing-function: steps(var(--alert-steps, 20), end); }  /* one step a second */
+}

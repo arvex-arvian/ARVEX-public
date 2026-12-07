@@ -1,0 +1,1 @@
+| "change opening music", "next startup sound" | Switches the music ARVEX plays when it starts (Abyss or Collapse), then plays the new one so you hear it. Remembered after a restart. The iPhone app plays the same one when it opens |

@@ -1,0 +1,77 @@
+# Release each new feature as soon as it merges (Dilshan, 2026-10-25, #446).
+# A plain script, no AI: when main has a change Dilshan would notice on his PC
+# since the last tag (scripts/release_due.py), the version on main is already
+# tagged and no release PR is open, it starts the Release workflow with the next
+# patch version. Minor releases for a finished phase stay with the COO; 0.1.0 is the
+# Phase 2 base build with earning. Until then patches stay 0.0.x; after it they are
+# 0.1.x (#1025).
+name: Office release
+
+on:
+  schedule:
+    - cron: "9,24,39,54 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: office-release
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+
+jobs:
+  check:
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.actor == (vars.OFFICE_OWNER || github.repository_owner)) ||
+      (startsWith(vars.OFFICE_AUTOPILOT, 'true') && (github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor))))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, issues: read, pull-requests: read, actions: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OFFICE_QUIET_HOURS: ${{ vars.OFFICE_QUIET_HOURS || 'Mon-Fri 09:00-17:00 Australia/Melbourne' }}
+      OFFICE_BUDGET_5H_USD: "0"
+      # Full Max week (Dilshan, 28 Oct): no dollar stop; the real plan limit and the breaker stop work, and the usage watch (#994) warns at 70% and 90%.
+      OFFICE_BUDGET_WEEK_USD: "0"
+      OFFICE_BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: Start a release when a feature landed
+        run: |
+          # Same pauses as the office: quiet hours and the spend budget.
+          quiet=$(python scripts/office_manager.py --quiet-check)
+          if [ -n "$quiet" ]; then echo "$quiet"; exit 0; fi
+          budget=$(python scripts/office_manager.py --budget-check)
+          if [ -n "$budget" ]; then echo "$budget"; exit 0; fi
+          paused=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label office-paused --limit 1 --json number -q '.[].number')
+          if [ -n "$paused" ]; then echo "The office is paused (#$paused)."; exit 0; fi
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,headRefName \
+            -q '.[] | select(.headRefName | startswith("release/")) | "#\(.number)"')
+          if [ -n "$open" ]; then echo "A release PR is open: $open"; exit 0; fi
+          # release.yml runs two AI roles before it opens its PR, so also wait for a run that is still going.
+          for status in queued in_progress waiting; do
+            busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --status "$status" --limit 1 --json databaseId -q '.[].databaseId')
+            if [ -n "$busy" ]; then echo "A release run is $status: $busy"; exit 0; fi
+          done
+          # After a failed release, wait 6 hours instead of retrying every tick; the COO can retry sooner.
+          failed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --limit 1 --json conclusion,createdAt \
+            -q '.[] | select(.conclusion == "failure" and (.createdAt | fromdateiso8601) > (now - 21600)) | .createdAt')
+          if [ -n "$failed" ]; then echo "The last release run failed at $failed; waiting before trying again."; exit 0; fi
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' pyproject.toml)
+          if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is merged but not published yet; publish-release.yml goes first."; exit 0; fi
+          # The tag check above means a merged release PR is published before anything is diffed against it.
+          next=$(git diff --name-only "v$version" HEAD | python scripts/release_due.py --version "$version")
+          if [ -z "$next" ]; then echo "Nothing Dilshan would notice since v$version."; exit 0; fi
+          echo "New features since v$version: starting release $next."
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" -f version="$next"

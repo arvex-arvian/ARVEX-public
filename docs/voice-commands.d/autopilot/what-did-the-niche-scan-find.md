@@ -1,0 +1,1 @@
+| "what did the niche scan find?" / "what's in the niche scan?" | Reads the first line of the newest scan, with no call to Claude: "The top niche today is AI-built app rescue, scored 8 out of 10." With none yet: "No niche scan yet." |

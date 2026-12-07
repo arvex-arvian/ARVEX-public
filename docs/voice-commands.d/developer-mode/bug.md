@@ -1,0 +1,1 @@
+| bug | "report a bug", "file a bug captions flicker", "there's a bug in the captions", "put a ticket for that" | "there's a bug no, the reply is slow", "put a ticket", "aney there's a bug machan" | yes | #274, #778 |

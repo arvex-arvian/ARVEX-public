@@ -1,0 +1,1 @@
+| "change the Short: make it funnier" | Keeps the note with the Short (the last five, up to 500 characters) and says it stays a draft. Nothing is rewritten yet. The phone's "Ask for changes" does the same |

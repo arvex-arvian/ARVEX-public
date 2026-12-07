@@ -1,0 +1,1 @@
+| "ARVEX, are calls recorded?", "is call recording on?", "do you record my calls?" | ARVEX says "Call recording is off, and it stays off until you've checked the recording laws where you call." No call to Claude (#1362). "Are you recording?" is about meeting notes, and "how do I record a call on my phone?" goes to Claude |

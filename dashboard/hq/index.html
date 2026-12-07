@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ARVEX HQ">
+<title>ARVEX HQ</title>
+<script>
+  // The page's files sit next to it: /hq without the closing slash would look for them one level up.
+  if (location.pathname === "/hq") location.replace(location.pathname + "/" + location.search + location.hash);
+</script>
+<link rel="stylesheet" href="hq.css">
+<link rel="stylesheet" href="hq-map.css">
+<link rel="stylesheet" href="hq-tabs.css">
+<link rel="stylesheet" href="hq-watch.css">
+<link rel="stylesheet" href="hq-gallery.css">
+<script src="hq-core.js" defer></script>
+<script src="hq-range-base.js" defer></script>
+<script src="hq-range-plots.js" defer></script>
+<script src="hq-range.js" defer></script>
+<script src="hq-theme.js" defer></script>
+<script src="hq-levels.js" defer></script>
+<script src="hq-watch-base.js" defer></script>
+<script src="hq-watch-sections.js" defer></script>
+<script src="hq-watch-charts.js" defer></script>
+<script src="hq-watch.js" defer></script>
+<script src="hq-live-links.js" defer></script>
+<script src="hq-live-tips.js" defer></script>
+<script src="hq-live.js" defer></script>
+<script src="hq-charts.js" defer></script>
+<script src="hq-usage.js" defer></script>
+<script src="hq-earn-real.js" defer></script>
+<script src="hq-earn.js" defer></script>
+<script src="hq-team.js" defer></script>
+<script src="hq-tickets.js" defer></script>
+<script src="hq-map.js" defer></script>
+<script src="hq-map-draw.js" defer></script>
+<script src="hq-map-panel.js" defer></script>
+<script src="hq-sum.js" defer></script>
+<script src="hq-inbox.js" defer></script>
+<script src="hq-feeds.js" defer></script>
+<script src="hq-cards.js" defer></script>
+<script src="hq-cards-ring.js" defer></script>
+<script src="hq-jobs.js" defer></script>
+<script src="hq-gallery-base.js" defer></script>
+<script src="hq-gallery-room.js" defer></script>
+<script src="hq-drums.js" defer></script>
+<script src="hq.js" defer></script>
+</head>
+<body>
+<!-- Markup from the frozen v13 design (prototype-v13.html); the deep links /hq#inbox, #map, #live ... pick the tab. -->
+<!-- MAP: v13's tree with the CARDS look (#1180): floor, horizon and fog around the canvas, HUD text in the corners -->
+<div id="mp-scene" class="mp"><div id="mp-bg"></div><div id="mp-floorwrap"><div id="mp-floor"></div></div><div id="mp-horizon"></div></div>
+<canvas id="cv" role="img" aria-label="ARVEX office map: the ARVEX face in the centre with five groups of roles around it"></canvas>
+<div id="mp-fog" class="mp"></div>
+<div id="mp-hud" class="mp">HQ · MAP</div>
+<div id="mp-hud2" class="mp"><b>VIEW</b> <span id="mp-view">ALL GROUPS</span><br><b>CORE</b> <span id="mp-core">ARVEX · STANDING BY</span><br><span id="mp-clock"></span></div>
+<button id="mp-back" class="mp">‹ ALL GROUPS</button>
+<div id="tabs"><button class="on" data-t="todo">INBOX</button><button data-t="map">MAP</button><button data-t="live">LIVE</button><button data-t="jobs">JOBS</button><button data-t="charts">CHARTS</button><button data-t="usage">USAGE</button><button data-t="earn">EARN</button><button data-t="videos">VIDEOS</button><button data-t="team">TEAM</button><button data-t="tickets">TICKETS</button><button data-t="watch">WATCH</button><button data-t="tree">TREE</button><button data-t="sum">SUMMARY</button><button data-t="cards">CARDS</button><button data-t="gallery">GALLERY</button><button data-t="drums">DRUMS</button></div>
+<div id="sum" class="view"></div><div id="v-live" class="view"></div><div id="v-jobs" class="view"></div><div id="v-charts" class="view"></div><div id="v-usage" class="view"></div><div id="v-earn" class="view"></div><div id="v-videos" class="view"></div><div id="v-watch" class="view"></div><div id="v-team" class="view"></div><div id="v-tickets" class="view"></div><div id="v-todo" class="view"></div><div id="v-drums" class="view"></div><canvas id="tcv"></canvas>
+<!-- CARDS: the frozen ring design (prototype-cards-ring.html, option A); no ARVEX face on this tab -->
+<div id="v-cards"><div id="cr-bg"></div><div id="cr-floor"></div><div id="cr-hud">HQ<br><b>STATUS</b> OPERATIONAL<br><b>OFFICE</b> 37 ROLES<br><b>DATA</b> PLACEHOLDER</div><div id="cr-stage" title="Drag or swipe to turn the ring; click a card"><div id="cr-cam"><div id="cr-ring"></div></div></div><div id="cr-fog"></div><div id="cr-ctl"><button id="cr-prev" aria-label="Bring the left card to the front">&#9664;</button><button id="cr-rp">Replay</button><button id="cr-next" aria-label="Bring the right card to the front">&#9654;</button></div>
+<div id="cr-scrim" hidden><aside id="cr-panel" role="dialog" aria-modal="true" aria-labelledby="cr-ph"><div class="cr-pbr"></div><button id="cr-x" aria-label="Close details">&#10005;</button><div id="cr-pc"></div></aside></div></div>
+<!-- GALLERY (#2013): photos picked in this browser hung in a walk-through room; nothing is uploaded or kept -->
+<div id="v-gallery" data-state="empty"><div id="gal-stage" title="Drag to walk and turn"><div id="gal-cam"></div></div><div id="gal-hud"></div>
+<div id="gal-empty"><p>Pick photos to hang them here. They stay in this browser and are gone when you reload.</p></div>
+<div id="gal-ctl"><button id="gal-pick">CHOOSE PHOTOS</button><button id="gal-pick-dir" hidden>CHOOSE FOLDER</button></div><div id="gal-hint"></div>
+<input id="gal-files" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden><input id="gal-dir" type="file" multiple webkitdirectory hidden></div>
+<!-- MAP deep dive (#1193): the group drawer (a bottom sheet on phones) and the particle tooltip -->
+<aside id="mp-drawer" class="mp" aria-hidden="true" aria-label="Workers in this group"><div class="pbr"></div><button id="mp-dx" aria-label="Close the group">×</button><div id="mp-dc"></div></aside>
+<div id="mp-tip" class="mp" role="status" aria-live="off"></div>
+<aside id="panel" aria-hidden="true"><div class="pbr"></div><button id="x" aria-label="Close panel">×</button><div id="pc"></div></aside>
+<div id="hint">click a group for every worker in it · click a glowing particle or a row for its details · click the ARVEX face for the shared knowledge · Esc steps back</div>
+<script src="hq-gestures.js" defer></script>
+<script type="module" src="hq-hand.js"></script>
+</body>
+</html>

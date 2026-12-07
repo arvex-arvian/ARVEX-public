@@ -1,0 +1,2 @@
+## Added
+- **Wall touch remembers its calibration (#1946).** Calibrate the wall once; after that, even after a restart, "turn wall touch on" (with Air Control on) works straight away with no corner targets. It says so if nothing is saved yet or the screen it was made for isn't connected. "Is wall touch on?" answers too. The file is `data\wall_touch.json` (four corner spots and the screen's edges only); delete it to forget.

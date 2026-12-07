@@ -1,0 +1,31 @@
+"use strict";
+// HQ's EARN tab (moved from hq.js, #1712). The forecasts are v13's, each tagged ESTIMATE. The tracks, platforms,
+// "earned so far" and what waits on Dilshan come from hq-extra.json (hq-earn-real.js, #1125); before that file loads
+// they show v13's examples under EXAMPLE DATA.
+// ---- EARN -------------------------------------------------------------------------------------------------------
+const CH=[["YouTube Shorts","live",10,60,200],["Instagram + TikTok","apply",5,40,150],["Fiverr gigs","live",20,120,400],["Gumroad products","live",0,80,350],["Affiliate links","apply",0,30,120],["ARVEX setup service","wait",0,100,500]];
+const CS={live:["active","LIVE"],apply:["wait","APPLY NOW"],wait:["block","WAITING ON YOU"]};
+const TOT=[2,3,4].map(k=>CH.reduce((a,c)=>a+c[k],0)),wk=Array.from({length:9},(_,i)=>"W"+(i+1)),ramp=t=>wk.map((_,i)=>Math.round(t*Math.pow((i+1)/9,1.7)));
+const EPICS_EX=[["Shop: digital products",3,3,"Sat 31 Oct"],["YouTube Shorts",10,18,"Mon 2 Nov"],["Earning autopilot and team",2,2,""],["Other earning work",16,45,""]];
+const ACC_EX=[["Revo Engine in 30","YouTube, Instagram, TikTok live",3.5],["Nova AI in 30 Seconds","Instagram live, TikTok waiting",2.5],["Byte Cloud & Cyber in 30","Instagram code needed",1.5],["Fiverr, Upwork, Gumroad","running",3.5],["New sites (round 2 and 3)","sign-up tabs open",.5]];
+const EST=qtg("ESTIMATE");
+// X: hq-extra.json (EXTRA), td: INBOX's ticks (TD); both optional, so EARN draws before either loads
+function earnHTML(D,X,td){
+ const r=earnReal(X),wait=earnWaitRows(X,td);
+ // every epic, like /office/: earning tracks first, then the other big goals, each group in the office data's order
+ const isT=e=>!!(e.earning||e.track),eps=D&&Array.isArray(D.epics)?D.epics.filter(e=>e&&typeof e==="object"):[];
+ const ep=D?eps.filter(isT).concat(eps.filter(e=>!isT(e))).map(e=>[lnk(e.url,esc(e.title)),num(e.done),num(e.total),esc(e.eta||"")]):EPICS_EX;
+ return (r?'<div style="font-size:13px;margin:0 0 4px">From the earning docs and Gitea · '+earnAge(r)+'</div>':EX)
+ +'<div class="kp" style="margin-top:8px"><div><b>A$'+TOT[0].toLocaleString()+'</b><span>WORST TO 31 DEC</span>'+EST+'</div><div><b>A$'+TOT[1].toLocaleString()+'</b><span>LIKELY TO 31 DEC</span>'+EST+'</div><div><b>A$'+TOT[2].toLocaleString()+'</b><span>BEST TO 31 DEC</span>'+EST+'</div>'+earnedTile(r)+(r?earnKpis(r,wait):"")+'</div>'
+ +'<div class="grid2" style="margin-top:14px">'+lineChart("Cumulative earnings, Nov to 31 Dec (AUD)",EST+" worst / likely / best, by week",[{n:"Best",c:"#f4d35e",v:ramp(TOT[2])},{n:"Likely",c:"#5eead4",v:ramp(TOT[1]),area:1},{n:"Worst",c:"#ff7a8a",v:ramp(TOT[0]),dash:1}],wk)
+ +'<div class="card"><h5>By month (AUD)</h5><div class="m">'+EST+' split 35% Nov / 65% Dec</div>'+[["November",.35],["December",.65]].map(m=>'<div class="row"><div class="n"><b>'+m[0]+'</b><small>worst A$'+Math.round(TOT[0]*m[1])+' · likely A$'+Math.round(TOT[1]*m[1])+' · best A$'+Math.round(TOT[2]*m[1])+'</small></div></div>').join("")+'</div></div>'
+ +(r?earnTracks(r):'<h3>EARNING CHANNELS (ALL ACTIVE, NONE PAUSED)'+XT+'</h3>'+CH.map(c=>'<div class="row"><div class="n"><b>'+c[0]+'</b><small>to 31 Dec: worst A$'+c[2]+' · likely A$'+c[3]+' · best A$'+c[4]+'</small></div>'+pill(CS[c[1]][0],CS[c[1]][1])+'</div>').join(""))
+ +qsec("EACH PATH: WORST, LIKELY AND BEST","Money in your hand after site fees, US dollars, to 31 Dec. Worst is $0 for every path.",EST)+'<div class="card">'+qrange([["Upwork",0,150,900],["Fiverr",0,120,600],["Gumroad",0,40,200],["New sites (7)",0,10,100],["YouTube pay",0,0,0]])+'<div style="font-size:11px;color:var(--dim);margin-top:10px">Bar = worst to best. Dot = likely. YouTube pay is $0 this year by rule: it starts after 1,000 subscribers and 10M Shorts views (likely about June 2027).</div></div>'
+ +qsec("WHERE THE LIKELY US$320 COMES FROM",null,EST)+qseg([["Upwork",150,"#5eead4"],["Fiverr",120,"#7cc4ff"],["Gumroad",40,"#ffb86b"],["New sites",10,"#8d8bb8"]],30)
+ +'<div class="grid2" style="margin-top:12px">'+lineChart("Total by month (US$)",EST+" worst / likely / best",[{n:"Best",c:"#f4d35e",v:[0,500,1800]},{n:"Likely",c:"#5eead4",v:[0,60,320],area:1},{n:"Worst",c:"#ff7a8a",v:[0,0,0],dash:1}],["30 Oct","30 Nov","31 Dec"])+'</div>'
+ +qsec("EARNING TRACKS AND BIG GOALS","Tickets done out of total, from the office",qtg("MEASURED"))+'<div class="card">'+(ep.length?ep.map(e=>'<div style="margin-top:10px;font-size:12px"><div style="display:flex;justify-content:space-between"><b>'+e[0]+'</b><span style="color:var(--dim)">'+e[1]+' of '+e[2]+(e[3]?' · '+e[3]:'')+'</span></div><div class="bar" style="height:6px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:5px;overflow:hidden"><i style="display:block;height:100%;width:'+(e[2]?100*e[1]/e[2]:0)+'%;background:#f4d35e"></i></div></div>').join(""):'<div style="font-size:13px;color:var(--dim)">No tracks or goals in the office data.</div>')+'</div>'
+ +(r?earnAccounts(r):qsec("ACCOUNT PROGRESS","Account, profile, listings, live",XT)+'<div class="card">'+ACC_EX.map(a=>'<div class="row" style="flex-wrap:wrap"><div class="n"><b>'+a[0]+'</b><small>'+a[1]+'</small></div><div style="display:flex;gap:4px;width:130px">'+[1,2,3,4].map(i=>'<i style="flex:1;height:10px;border-radius:3px;background:'+(a[2]>=i?"#4ade80":a[2]>=i-.5?"#ffd27a":"rgba(255,255,255,.12)")+'"></i>').join("")+'</div></div>').join("")+'</div>')
+ +qsec("WHAT MOVES YOU FROM LIKELY TO BEST",null,EST)+'<div class="card" style="font-size:13px;line-height:1.5">1. Buy the smallest Upwork Connects pack (about US$15) and send 3 to 5 proposals a day: the biggest lever.<br>2. Put the Fiverr intro prices live and accept the first small orders for reviews.<br>3. Post the Shorts with Gumroad links so views turn into sales this year.<br>4. Do the pending sign-ups (KDP and Etsy first), since a listing needs weeks to sell.</div>'
+ +earnWaiting(X,r,wait)
+ +qsec("WHERE THE DATA IS THIN")+'<div class="card" style="font-size:13px;line-height:1.5;color:var(--dim)">No site publishes what a brand-new seller earns in two months, so every dollar figure is an estimate. One bigger Upwork job (say $500) would change the total more than everything else together. Fixed facts: Fiverr keeps 20%, Upwork about 10%, Gumroad 10% + 50 cents per sale.</div>'}
+function renderEarn(){$("v-earn").innerHTML=earnHTML(DATA,EXTRA,TD)}

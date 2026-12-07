@@ -1,0 +1,7 @@
+### broken:PRIVATE again (2026-12-02)
+
+- **Looked like**: the runner guard went red with `broken:PRIVATE` at 11:58pm (Melbourne), #2349, five days after #2162 closed. The push said only that 4 or more jobs failed in under 90 s each between about 11:28pm and 11:58pm.
+- **Cause**: **unconfirmed.** The failed job logs, `C:\gitea\data\gitea.db` and PRIVATE's `private_pause.log` and `docker_guard_state.json` were not readable from the build machine. Not the #2162 cause: the test guard against a real `docker desktop restart` was on main. What #2162 missed: it fixed one trigger and closed without reading the failed jobs, and the push gave no cause to go on, so the 22 Nov red (DILSHAN-3) and this one both stayed unexplained.
+- **Fix now**: follow "Runner broken" above. The push and the red ticket now end with `Logs: <n> Docker down, <n> Gitea timeout, <n> failed in its own steps, <n> log unreadable (tasks ...)`. Open those task ids on Gitea's runner page (Site administration, Actions, Runners, PRIVATE). Docker down: start Docker Desktop on PRIVATE. Failed in its own steps: the PRs failed, not the runner (#1912). It goes green by itself 30 minutes after the last fast failure.
+- **Prevention**: new check (#2349). `runner_guard.log_causes` reads up to 8 of the fast-failed jobs' logs with `job_failures.classify` (the burn guard's reader) and names the kinds in the push and in the red ticket. Only the kind and task ids are sent, never a log line. Thresholds (90 s, 4 jobs) are unchanged. Guard: `tests/test_office_pc_runner_guard_logs.py`.
+

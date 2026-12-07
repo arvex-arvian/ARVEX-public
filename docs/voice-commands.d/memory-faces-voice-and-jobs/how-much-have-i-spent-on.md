@@ -1,0 +1,1 @@
+| "how much have I spent on Claude this month?", "what's my Claude budget?", "Claude spending" | What the Claude API has cost this month and, with `ARVEX_CLAUDE_MONTHLY_CAP_USD` set, how much of the cap is left (#223). No call to Claude, so it works after the cap has paused chat |

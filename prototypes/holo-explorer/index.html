@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARVEX Holo Explorer</title>
+<style>
+:root{--c:#5fd8ff;--bg:#02070d}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--c);font:12px/1.4 ui-monospace,Consolas,monospace;overflow:hidden}
+#stage{position:fixed;inset:0}
+video,canvas{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover;transform:scaleX(-1);filter:brightness(.45) saturate(.6)}
+#hud{position:fixed;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:5}
+button{background:#0a1a26cc;color:var(--c);border:1px solid #2a6f8f;padding:6px 10px;font:inherit;cursor:pointer;border-radius:3px}
+button:hover{background:#12344b}
+#status{position:fixed;top:10px;left:10px;z-index:5;background:#0a1a26cc;border:1px solid #2a6f8f;padding:6px 10px;border-radius:3px;max-width:60vw}
+#help{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 12px 12px;text-align:center;background:linear-gradient(transparent,#000a);letter-spacing:.04em}
+#start{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#02070dee;text-align:center;padding:20px}
+#start h1{margin:0;font-size:22px;letter-spacing:.2em}
+#start button{font-size:15px;padding:10px 18px}
+</style></head><body>
+<div id="stage"><video id="cam" playsinline muted></video><canvas id="fx"></canvas><canvas id="gl"></canvas></div>
+<div id="status">HOLO-EXPLORER · starting</div>
+<div id="hud">
+  <button id="bMirror">MIRROR ON</button>
+  <button id="bDim">DIM 45%</button>
+  <button id="bBW">B&amp;W OFF</button>
+</div>
+<div id="help">HANDS: pinch &amp; hold = spawn · fist = move · point &amp; flick = spin · two fists pull apart = explode · clap = assemble<br>MOUSE: S spawn · drag move · shift-drag spin · E explode · C assemble</div>
+<div id="start"><h1>HOLO-EXPLORER</h1>
+<div>Webcam hands (needs camera + internet for the free hand-tracking model).<br>No camera? Use mouse mode.</div>
+<button id="goCam">Start with camera</button><button id="goMouse">Mouse mode (no camera)</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script>
+const $=id=>document.getElementById(id);
+const cam=$('cam'),fx=$('fx'),gl=$('gl'),fctx=fx.getContext('2d'),status=$('status');
+let W=0,H=0,mirror=true,dim=.45,bw=false;
+function size(){W=innerWidth;H=innerHeight;[fx,gl].forEach(c=>{c.width=W*devicePixelRatio;c.height=H*devicePixelRatio});renderer&&renderer.setSize(W,H,false);
+  if(ortho){ortho.left=0;ortho.right=W;ortho.top=H;ortho.bottom=0;ortho.updateProjectionMatrix();}}
+// ---------- three.js scene ----------
+const renderer=new THREE.WebGLRenderer({canvas:gl,alpha:true,antialias:true});
+renderer.setPixelRatio(devicePixelRatio);
+const scene=new THREE.Scene(),ortho=new THREE.OrthographicCamera(0,1,1,0,-1000,1000);ortho.position.z=10;
+const holo=new THREE.Group();scene.add(holo);holo.visible=false;
+const parts=[];
+function mat(c,wire=true){return new THREE.MeshBasicMaterial({color:c,wireframe:wire,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false})}
+(function build(){
+  const core=new THREE.Mesh(new THREE.IcosahedronGeometry(26,1),mat(0xcff6ff,true));core.userData={home:new THREE.Vector3(),dir:new THREE.Vector3(0,0,0)};holo.add(core);parts.push(core);
+  const halo=new THREE.Mesh(new THREE.IcosahedronGeometry(46,2),mat(0x5fd8ff));halo.userData={home:new THREE.Vector3(),dir:new THREE.Vector3(0,1,0.4)};holo.add(halo);parts.push(halo);
+  for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(70+i*14,2,8,48),mat(i==1?0xffd24a:0x5fd8ff,false));
+    r.rotation.set(i*1.05,i*.6,0);r.userData={home:new THREE.Vector3(),dir:new THREE.Vector3(Math.cos(i*2.1),Math.sin(i*2.1),.5),ring:true};holo.add(r);parts.push(r);}
+  const n=10;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,R=88;
+    const b=new THREE.Mesh(new THREE.BoxGeometry(16,16,16),mat(i%3==0?0xff5a4a:0x5fd8ff));
+    b.userData={home:new THREE.Vector3(Math.cos(a)*R,Math.sin(a)*R,(i%2?1:-1)*18),dir:new THREE.Vector3(Math.cos(a),Math.sin(a),(i%2?1:-1)*.6),box:true};
+    b.position.copy(b.userData.home);holo.add(b);parts.push(b);}
+})();
+// ---------- state ----------
+const S={pos:new THREE.Vector3(W/2,H/2,0),vel:{x:0,y:0},spin:{x:0,y:.6},explode:0,target:0,spawnT:0,spawned:false,scale:0};
+function spawn(x,y){S.pos.set(x,y,0);S.spawned=true;holo.visible=true;S.scale=0;S.target=0;S.explode=0;}
+// ---------- gestures ----------
+const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function analyse(lm){
+  const size=d2(lm[0],lm[9])||.1;
+  const curled=[[8,6],[12,10],[16,14],[20,18]].map(([t,p])=>d2(lm[t],lm[0])<d2(lm[p],lm[0])*1.05);
+  const pinch=d2(lm[4],lm[8])/size<.38;
+  const fist=curled.every(Boolean)&&!pinch;
+  const point=!curled[0]&&curled[1]&&curled[2]&&curled[3];
+  const open=!curled.some(Boolean);
+  const px=lm=>({x:(mirror?1-lm.x:lm.x)*W,y:lm.y*H});
+  const palm=px({x:(lm[0].x+lm[9].x)/2,y:(lm[0].y+lm[9].y)/2});
+  return {pinch,fist,point,open,palm,tip:px(lm[8]),wrist:px(lm[0]),size:size*W,pinchPt:px({x:(lm[4].x+lm[8].x)/2,y:(lm[4].y+lm[8].y)/2})};
+}
+let hands=[],pinchHold=0,lastTip=null,lastT=performance.now(),apartBase=null,lastGesture='';
+function process(results){
+  const t=performance.now(),dt=Math.min(.1,(t-lastT)/1000);lastT=t;
+  hands=(results.multiHandLandmarks||[]).map(analyse);
+  let g='no hands';
+  if(hands.length){
+    const h=hands[0];
+    if(!S.spawned){ if(hands.some(x=>x.pinch)){pinchHold+=dt;g='pinch… '+pinchHold.toFixed(1)+'s';if(pinchHold>.6){spawn(h.pinchPt.x,h.pinchPt.y);pinchHold=0;}} else {pinchHold=0;g='pinch & hold to spawn';}}
+    else{
+      if(hands.length==2){
+        const [a,b]=hands,dist=d2(a.palm,b.palm);
+        if(a.fist&&b.fist){ if(apartBase==null)apartBase=dist; S.target=Math.max(0,Math.min(1,(dist-apartBase)/(W*.28))); g='two fists: explode '+Math.round(S.target*100)+'%';}
+        else apartBase=null;
+        if(dist<Math.max(a.size,b.size)*1.3&&S.target>.2){S.target=0;g='clap: assemble';}
+      } else apartBase=null;
+      if(hands.length==1||g==='no hands'){
+        if(h.fist){S.pos.x+=(h.palm.x-S.pos.x)*.35;S.pos.y+=(h.palm.y-S.pos.y)*.35;g='fist: move';}
+        else if(h.point){ if(lastTip){const dx=h.tip.x-lastTip.x,dy=h.tip.y-lastTip.y;S.spin.y+=dx*.012;S.spin.x+=dy*.012;} g='point & flick: spin';}
+        else g=h.open?'open hand':h.pinch?'pinch':'tracking';
+      }
+      lastTip=h.point?h.tip:null;
+    }
+  } else {lastTip=null;pinchHold=0;apartBase=null;}
+  lastGesture=g;
+}
+// ---------- mouse fallback ----------
+let drag=null;
+addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,shift:e.shiftKey};});
+addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.shift){S.spin.y+=dx*.01;S.spin.x+=dy*.01;}else{S.pos.x+=dx;S.pos.y-=dy;}});
+addEventListener('pointerup',()=>drag=null);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+  if(k==='s')spawn(W/2,H/2);if(k==='e'||k===' ')S.target=S.target>.5?0:1;if(k==='c')S.target=0;
+  if(k==='b')$('bBW').click();if(k==='f')$('bMirror').click();});
+// ---------- buttons ----------
+function applyLook(){cam.style.transform=mirror?'scaleX(-1)':'none';cam.style.filter=`brightness(${1-dim}) saturate(${bw?0:.6})`;
+  $('bMirror').textContent='MIRROR '+(mirror?'ON':'OFF');$('bBW').textContent='B&W '+(bw?'ON':'OFF');$('bDim').textContent='DIM '+Math.round(dim*100)+'%';}
+$('bMirror').onclick=()=>{mirror=!mirror;applyLook()};
+$('bBW').onclick=()=>{bw=!bw;applyLook()};
+$('bDim').onclick=()=>{dim=dim>=.8?.1:dim+.15;applyLook()};
+// ---------- 2D overlay rings ----------
+function ring(x,y,r,col,t,w=2){fctx.strokeStyle=col;fctx.lineWidth=w;fctx.shadowColor=col;fctx.shadowBlur=14;
+  fctx.beginPath();fctx.arc(x,y,r,0,7);fctx.stroke();
+  fctx.beginPath();fctx.arc(x,y,r*.72,t,t+2.2);fctx.stroke();
+  fctx.beginPath();fctx.arc(x,y,r*1.18,-t,-t+1.1);fctx.stroke();}
+// ---------- loop ----------
+function frame(ts){
+  const t=ts/1000;fctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);fctx.clearRect(0,0,W,H);
+  for(const h of hands){const col=h.pinch?'#ffd24a':h.fist?'#ff5a4a':'#5fd8ff';
+    ring(h.palm.x,h.palm.y,h.size*.55,col,t*1.5);ring(h.wrist.x,h.wrist.y+h.size*.35,h.size*.28,col,-t*2,1.5);}
+  if(S.spawned){
+    S.scale+=(1-S.scale)*.12;S.explode+=(S.target-S.explode)*.12;
+    holo.position.set(S.pos.x,H-S.pos.y,0);holo.scale.setScalar(S.scale*(Math.min(W,H)/520+.4));
+    holo.rotation.x+=S.spin.x*.016;holo.rotation.y+=S.spin.y*.016;S.spin.x*=.97;S.spin.y=S.spin.y*.97+(Math.abs(S.spin.y)<.5?.5-S.spin.y:0)*.03;
+    const e=S.explode;
+    for(const p of parts){const u=p.userData;
+      if(u.box){p.position.copy(u.home).addScaledVector(u.dir,e*105);p.rotation.x+=.02+e*.05;p.rotation.y+=.03;}
+      else if(u.ring){p.position.copy(u.dir).multiplyScalar(e*95);p.rotation.z+=.01+e*.02;}
+      else if(u.dir.lengthSq()){p.position.copy(u.dir).multiplyScalar(e*80);}
+      p.material.color.lerp(new THREE.Color(e>.1&&u.box&&parts.indexOf(p)%3==2?0xffd24a:u.box?0x5fd8ff:p.material.color.getHex()),.05);}
+    renderer.render(scene,ortho);
+    // label while exploded
+    if(S.explode>.5){fctx.shadowBlur=0;fctx.fillStyle='#5fd8ff';fctx.font='11px ui-monospace,monospace';
+      fctx.fillText('ARC-REACTOR · STATUS EXPLODED · PARTS '+parts.length,S.pos.x+80,S.pos.y-110);}
+  }
+  status.textContent='HOLO-EXPLORER · '+(camOn?'camera':'mouse mode')+' · '+(S.spawned?lastGesture:(camOn?lastGesture:'press S to spawn'));
+  requestAnimationFrame(frame);
+}
+// ---------- startup ----------
+let camOn=false;
+async function startCam(){
+  $('start').style.display='none';status.textContent='loading hand tracking…';
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720,facingMode:'user'},audio:false});
+    cam.srcObject=stream;await cam.play();camOn=true;
+    const hd=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+    hd.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.6,minTrackingConfidence:.5});
+    hd.onResults(process);
+    const loop=async()=>{if(cam.readyState>=2)await hd.send({image:cam});requestAnimationFrame(loop)};loop();
+  }catch(err){status.textContent='Camera failed ('+err.name+') → mouse mode. Press S to spawn.';camOn=false;}
+}
+$('goCam').onclick=startCam;
+$('goMouse').onclick=()=>{$('start').style.display='none';spawn(W/2,H/2)};
+addEventListener('resize',size);size();applyLook();requestAnimationFrame(frame);
+</script></body></html>

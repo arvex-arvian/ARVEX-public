@@ -1,0 +1,1 @@
+| "delete old meeting notes" | Says how many notes are older than 30 days (or `ARVEX_NOTES_KEEP_DAYS`), then deletes those after "yes, do it". Notes are never deleted by themselves unless you set `ARVEX_NOTES_KEEP_DAYS` |

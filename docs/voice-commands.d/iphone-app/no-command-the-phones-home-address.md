@@ -1,0 +1,1 @@
+| (no command) the phone's home address while ARVEX is stopped | The phone shows the start page instead of an error: whether ARVEX is closed, starting or running, and a **Start** button. Tap it and the page says "Starting…", then opens the normal app once ARVEX answers. A phone that isn't paired sees "Pair this phone at the PC first" and no button (#1579) |

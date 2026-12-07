@@ -1,0 +1,1 @@
+| "update yourself" | Says how far behind it is and asks "Update now?". After your yes it updates, restarts once and comes back on the idle face. If its folder has changes of its own, or one of your folders is in the way, it changes nothing and says why: "I can't update: one of your own folders is in the way (prototypes)." Voice lock holds it for your voice |

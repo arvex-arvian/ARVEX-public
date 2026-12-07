@@ -1,0 +1,2 @@
+| "build your training set", "refresh your training set", "update your training data" | Rebuilds the training set from the daily log on this PC, the same as `python -m arvex.training_set`, and says how many chats it kept and left out. Never overwrites a good set with an empty one, never reads a chat aloud, no Claude call. Owner only |
+| "how many chats could you use for training?" | A dry run of the same build: says how many chats it could use and would leave out, and writes nothing |

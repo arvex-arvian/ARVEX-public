@@ -1,0 +1,1 @@
+| "start the autopilot" / "turn on the autopilot" / "autopilot on" | "Autopilot's on until ARVEX restarts. First up, the gig check at 11 PM." Also un-pauses jobs that failed three times ("I've un-paused the niche scan."). Voice lock holds it for your voice |

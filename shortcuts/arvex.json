@@ -1,0 +1,41 @@
+{
+  "about": "The ARVEX Siri Shortcut (#116), step by step. tests/test_shortcut_recipe.py checks it against arvex/phone.py and arvex/phone_actions.py. It holds placeholders only: never put a token or a PC address in this file.",
+  "name": "ARVEX",
+  "share_link": "TODO(Dilshan): the iCloud link of a copy made from this recipe with both Import Questions set up",
+  "import_questions": [
+    {"variable": "address", "asks": "Your ARVEX address, the https://...ts.net one from tailscale serve (no / at the end)"},
+    {"variable": "token", "asks": "Your phone token from the Pair ARVEX Shortcut"}
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/api/ask",
+    "url": "{address}/api/ask",
+    "headers": {"Authorization": "Bearer {token}"},
+    "body": "JSON",
+    "fields": {"text": "Dictated Text"},
+    "timeout_seconds": 30
+  },
+  "response_keys": ["reply", "actions"],
+  "no_reply": "ARVEX didn't answer. Check that Tailscale is on and this phone is paired.",
+  "actions": {
+    "message": {"do": "Send Message", "fields": ["to", "text"], "optional": ["via"], "do_by_via": {"messages": "Send Message", "whatsapp": "Send Message via WhatsApp"}, "how": "Get Dictionary Value via. If via is whatsapp: Send Message via WhatsApp with text to to (WhatsApp's own Shortcuts action; iOS asks for permission the first time). Otherwise: Send Message with text to to. Show When Run off."},
+    "call": {"do": "Call", "fields": ["to"], "optional": ["number", "via"], "do_by_via": {"phone": "Call", "facetime": "FaceTime"}, "dial": ["number", "to"], "how": "Get Dictionary Value number; if it has any value use it, otherwise use to. Then If via is facetime: FaceTime it. Otherwise: Call it."},
+    "reminder": {"do": "Add New Reminder", "fields": ["text", "when"], "how": "Add New Reminder with text, due when."},
+    "alarm": {"do": "Create Alarm", "fields": ["when"], "how": "Create Alarm at when."},
+    "open_app": {"do": "Open App", "fields": ["app"], "how": "Open App app."},
+    "directions": {"do": "Show Directions", "fields": ["to"], "optional": ["mode"], "how": "Show Directions in Maps to to. Get Dictionary Value mode; if it has any value, set the travel mode to it (driving, walking or transit), otherwise leave Maps' default."},
+    "event": {"do": "Add New Event", "fields": ["title", "start"], "optional": ["end", "all_day"], "how": "Add New Event to the calendar with title, starting start (a local date and time). Get Dictionary Value end; if it has any value use it as the end, otherwise leave Calendar's one-hour default. Get Dictionary Value all_day; if it is yes, turn All-Day Event on. Show When Run off."},
+    "focus": {"do": "Set Focus", "fields": ["state"], "how": "If state is on: Set Focus Do Not Disturb on, until turned off. Otherwise: Set Focus Do Not Disturb off."},
+    "timer": {"do": "Start Timer", "fields": ["duration"], "optional": ["label"], "unit": "seconds", "how": "Start Timer for duration seconds (whole seconds in digits, 1 to 86400). label is left unused: the Clock timer has no name."}
+  },
+  "steps": [
+    {"action": "Text", "how": "Holds the address Import Question. Then Set Variable address."},
+    {"action": "Text", "how": "Holds the token Import Question. Then Set Variable token."},
+    {"action": "Dictate Text", "how": "Stop listening after pause, language English."},
+    {"action": "Get Contents of URL", "how": "The request above: POST to the url, the Authorization header, a JSON body with one Text field text = Dictated Text."},
+    {"action": "Get Dictionary Value", "how": "reply in Contents of URL."},
+    {"action": "If", "how": "Dictionary Value has any value: Speak Text with it. Otherwise: Speak Text with no_reply, then Stop This Shortcut, so nothing from an error is ever run."},
+    {"action": "Get Dictionary Value", "how": "actions in Contents of URL."},
+    {"action": "Repeat with Each", "how": "Over the actions. Inside: Get Dictionary Value kind of Repeat Item, then one If per kind in actions above, each doing what its how says with the fields of Repeat Item."}
+  ]
+}

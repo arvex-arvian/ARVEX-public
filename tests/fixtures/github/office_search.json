@@ -1,0 +1,54 @@
+{
+  "busy_issues": {
+    "total_count": 7,
+    "incomplete_results": false,
+    "items": [
+      {"number": 301, "title": "Dev: wake word sensitivity slider", "state": "open", "body": "BODY-SHOULD-NOT-BE-SPOKEN",
+       "labels": [{"name": "feature"}, {"name": "in-progress"}]},
+      {"number": 302, "title": "Captions fade", "state": "open", "body": "BODY-SHOULD-NOT-BE-SPOKEN",
+       "labels": [{"name": "in-progress"}, {"name": "needs-info"}]},
+      {"number": 303, "title": "Timer sounds", "state": "open", "body": null,
+       "labels": [{"name": "in-progress"}]},
+      {"number": 304, "title": "Bug: face flickers on resume (#290)", "state": "open", "body": "",
+       "labels": [{"name": "bug"}, {"name": "in-review"}]},
+      {"number": 305, "title": "Weather tool", "state": "open", "body": "",
+       "labels": [{"name": "in-review"}, {"name": "blocked"}]},
+      {"number": 306, "title": "Wake word ticket", "state": "open", "body": "",
+       "labels": [{"name": "needs-info"}]},
+      {"number": 307, "title": "Retried once only", "state": "open", "body": "",
+       "labels": [{"name": "office-retried"}]}
+    ]
+  },
+  "red_none": {"total_count": 0, "incomplete_results": false, "items": []},
+  "red_two": {"total_count": 2, "incomplete_results": false,
+              "items": [{"number": 900, "title": "Captions fade", "labels": []}]},
+  "busy_merged": {
+    "total_count": 5,
+    "incomplete_results": false,
+    "items": [
+      {"number": 1001, "title": "Captions fade (#275)", "state": "closed", "body": "BODY-SHOULD-NOT-BE-SPOKEN", "labels": []},
+      {"number": 1002, "title": "Add api_key ghp_abcdefghijklmnopqrstuvwxyz0123", "state": "closed", "body": "", "labels": []},
+      {"number": 1003, "title": "Feature: `timer` sounds", "state": "closed", "body": "", "labels": []},
+      {"number": 1004, "title": "One two three four five six seven eight nine ten eleven twelve thirteen fourteen", "state": "closed", "body": "", "labels": []},
+      {"number": 1005, "title": "Phone dashboard", "state": "closed", "body": "", "labels": []}
+    ]
+  },
+  "two_merged": {
+    "total_count": 2,
+    "incomplete_results": false,
+    "items": [
+      {"number": 1001, "title": "Captions fade", "state": "closed", "labels": []},
+      {"number": 1003, "title": "Timer sounds", "state": "closed", "labels": []}
+    ]
+  },
+  "busy_waiting": {
+    "total_count": 2,
+    "incomplete_results": false,
+    "items": [
+      {"number": 306, "title": "Wake word ticket", "state": "open", "body": "BODY-SHOULD-NOT-BE-SPOKEN",
+       "labels": [{"name": "needs-info"}]},
+      {"number": 305, "title": "Weather tool", "state": "open", "body": "", "labels": [{"name": "blocked"}]}
+    ]
+  },
+  "empty": {"total_count": 0, "incomplete_results": false, "items": []}
+}

@@ -1,0 +1,1 @@
+| (no command) just after a reply on the phone | With Hands-free on, the phone listens for about 6 s without "ARVEX", so you can ask the next thing straight away. What it hears then goes to Claude. Silence, locking the phone or switching apps goes back to waiting for "ARVEX". `ARVEX_FOLLOW_UP_SECONDS=0` turns it off (#1970) |

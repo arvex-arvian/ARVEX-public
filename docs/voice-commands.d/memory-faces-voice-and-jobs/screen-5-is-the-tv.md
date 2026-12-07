@@ -1,0 +1,1 @@
+| "screen 5 is the TV", "the TV is screen 5" | "Got it, screen 5 is the TV." Saved in `data/screens.json`; it beats `ARVEX_TV_SCREEN` and `tv` in `ARVEX_MONITOR_NAMES`. If that screen isn't connected now: "Saved. Screen 5 isn't connected right now, so I'll use it once it is." |

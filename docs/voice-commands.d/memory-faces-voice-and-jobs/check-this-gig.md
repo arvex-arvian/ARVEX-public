@@ -1,0 +1,1 @@
+| "check this gig: ..." (typed or pasted), "check the gig I copied" | Scores one gig on the spot, with no call to Claude: worth a look or not, and why (service, budget against our price or hourly rate). Gigs on the never-take list are refused. ARVEX never applies or messages anyone |

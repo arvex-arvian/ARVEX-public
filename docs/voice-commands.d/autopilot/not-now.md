@@ -1,0 +1,1 @@
+| "not now" / "no, not now" / "later" / "drop it" | Right after an item: "not now" keeps it on the list and stops the 5-minute reminders until something new is waiting; "drop it" takes the item off the list. A yes that is too loose ("yes", "OK", "go ahead", or the wrong verb) approves nothing: ARVEX says the exact words to use, and they still count right after |

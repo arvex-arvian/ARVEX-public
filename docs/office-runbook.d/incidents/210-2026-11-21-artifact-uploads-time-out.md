@@ -1,0 +1,8 @@
+### Artifact uploads time out on every role run (2026-11-21)
+
+- **Looked like**: no `office-cost-*` artifacts since 30 Oct; release run 13100 failed with "CreateArtifact ... after 5 attempts" (#1303). The three upload steps in `.github/actions/role/action.yml` are `continue-on-error`, so role runs stayed green and the budget only read right because HQ reads costs from job logs (#1255).
+- **Cause**: not proven yet. Gitea's log shows no CreateArtifact requests, so they don't reach it. upload-artifact v4 sends them to `ACTIONS_RESULTS_URL`, the address the runner registered with (`C:\gitea-runner\.runner`, "address"), not `github.server_url`, which checkout uses and which works. The likely cause is that this address (host, port 443 against 8443, or the `--add-host` IP) can't be reached from the job container.
+- **How to check**: the role action's step "Check the artifact service can be reached" prints the artifact address, the server address, what the host resolves to in the container, and the HTTP code from a POST there (401 or 400: reached; 000 with a curl error: not). Compare the runner's `.runner` "address" with `ROOT_URL` in `C:\gitea\custom\conf\app.ini`, and search `C:\gitea\log\gitea.log` for `CreateArtifact`.
+- **Fix now**: if the addresses differ, run `scripts\gitea\join-runner.ps1 -Server <ROOT_URL without the trailing slash> -Name <runner> -Reregister` as administrator on each runner PC (it asks for a new runner token from Gitea's admin page), then check the next 3 role runs list an `office-cost-*` artifact.
+- **Prevention**: the self-check pushes `upload_failed` with the number of role runs in 24 hours that logged a cost but saved no artifact (set `ARVEX_COST_CACHE`).
+

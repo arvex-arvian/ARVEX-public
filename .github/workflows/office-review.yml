@@ -1,0 +1,538 @@
+# Review desk: code reviewer, security reviewer and QA tester each review the PR
+# on their own, an optional developer fix round follows, then the approver gives
+# the final verdict. Dilshan still presses Merge.
+name: Office review
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        type: number
+        required: true
+      allow_fix:
+        description: Let a developer push fixes for "Must fix" findings (only for PRs the office opened)
+        type: boolean
+        default: false
+      developer:
+        type: string
+        default: backend-developer
+      qa_role:
+        description: qa-tester, or mobile-qa-tester for the iPhone app
+        type: string
+        default: qa-tester
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      # Paid fallback when the Max plan is used up (#995); passed on only while OFFICE_API_FALLBACK is "on".
+      ANTHROPIC_API_KEY:
+        required: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+  PR: ${{ inputs.pr_number }}
+  REVIEW_SCHEMA: '{"type":"object","properties":{"must_fix":{"type":"boolean","description":"true if anything must be fixed before merge"}},"required":["must_fix"]}'
+  # On our own Gitea (#123, Dilshan's usage rules) reviewers never run the tests or ruff again: CI runs them
+  # on every commit and they read its result. GitHub keeps both tools.
+  REVIEW_TOOLS: >-
+    ${{ github.server_url != 'https://github.com'
+    && 'Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(pip-audit:*)'
+    || 'Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(python -m pytest:*),Bash(ruff:*),Bash(pip-audit:*)' }}
+  CI_NOTE: >-
+    ${{ github.server_url != 'https://github.com'
+    && format('Don''t run the tests, ruff or any other check yourself: CI runs them on every commit. Read its result with gh pr checks {0}.', inputs.pr_number)
+    || '' }}
+
+jobs:
+  # Docs-only PRs (only plain notes under docs/; see scripts/docs_only.py) can't run on
+  # Dilshan's PC, so they skip the security review and the approver uses the cheaper model.
+  scope:
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, pull-requests: read }
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+      head: ${{ steps.files.outputs.head }}
+      reviewed: ${{ steps.done.outputs.reviewed }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      # The rule comes from the default branch, never from the PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: scripts }
+      - id: files
+        run: |
+          set -o pipefail
+          # Both the new and the old path of a rename, so moving code into docs/ counts as code.
+          docs_only=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            -q '.[] | .filename, (.previous_filename // empty)' | python3 -I .office/scripts/docs_only.py) || docs_only=false
+          echo "Docs only: $docs_only"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          # The commit the reviewers are looking at, so the approver can tell whether a fix round moved it.
+          echo "head=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)" >> "$GITHUB_OUTPUT"
+      # On our own Gitea (#123, Dilshan's usage rules): one review per commit. A head the approver already
+      # gave a verdict on (either kind) gets no second desk, however it was asked for (a re-dispatch, label
+      # churn, a queued duplicate). Push a new commit for a new review, or add "role: approver" to have the
+      # approver look again. Anything unclear runs the desk as usual.
+      - id: done
+        if: github.server_url != 'https://github.com'
+        env:
+          HEAD_SHA: ${{ steps.files.outputs.head }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate > "$RUNNER_TEMP/comments.json" ||
+            echo "[]" > "$RUNNER_TEMP/comments.json"
+          result=$(python3 -I .office/scripts/approver_shortcut.py --head "$HEAD_SHA" --comments "$RUNNER_TEMP/comments.json" --any-verdict) ||
+            result='{"found": false, "reason": "could not check for an earlier verdict"}'
+          echo "$(jq -r .reason <<<"$result")"
+          echo "reviewed=$(jq -r .found <<<"$result")" >> "$GITHUB_OUTPUT"
+
+  code-reviewer:
+    needs: scope
+    if: needs.scope.outputs.reviewed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions: { contents: read, pull-requests: write, issues: write }
+    outputs:
+      # On Gitea a reviewer that already reviewed this commit isn't run again; its Must fix comes from that review.
+      must_fix: ${{ steps.since.outputs.same == 'true' && steps.since.outputs.must_fix || fromJSON(steps.role.outputs.result || '{"must_fix":true}').must_fix }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "refs/pull/${{ inputs.pr_number }}/head", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      # A reviewer that already reviewed an earlier commit of this PR reads only what changed (#500).
+      - id: sha
+        run: echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: since
+        uses: ./.office/.github/actions/review-since
+        with:
+          role: code-reviewer
+          number: ${{ inputs.pr_number }}
+          head: ${{ steps.sha.outputs.head }}
+      - id: role
+        if: steps.since.outputs.same != 'true'
+        uses: ./.office/.github/actions/role
+        with:
+          role: code-reviewer
+          ticket: ${{ inputs.pr_number }}
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.REVIEW_TOOLS }}
+          json_schema: ${{ env.REVIEW_SCHEMA }}
+          max_turns: "25"
+          task: |
+            Review pull request #${{ inputs.pr_number }} (gh pr view ${{ inputs.pr_number }}, gh pr diff ${{ inputs.pr_number }}).
+            Post your findings as one PR comment with gh pr comment, grouped as Must fix / Should fix / Nice to have.
+            Set must_fix to true only if there is at least one Must fix item.
+            You are reviewing commit ${{ steps.sha.outputs.head }}: put the line "Reviewed: ${{ steps.sha.outputs.head }}" right under your heading.
+            ${{ env.CI_NOTE }}
+            ${{ steps.since.outputs.note }}
+
+  security-reviewer:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.reviewed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions: { contents: read, pull-requests: write, issues: write }
+    outputs:
+      # On Gitea a reviewer that already reviewed this commit isn't run again; its Must fix comes from that review.
+      must_fix: ${{ steps.since.outputs.same == 'true' && steps.since.outputs.must_fix || fromJSON(steps.role.outputs.result || '{"must_fix":true}').must_fix }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "refs/pull/${{ inputs.pr_number }}/head", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      # A reviewer that already reviewed an earlier commit of this PR reads only what changed (#500).
+      # Not when the new commits touch risky paths: those get a fresh full security review (#457).
+      - id: sha
+        run: echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: since
+        uses: ./.office/.github/actions/review-since
+        with:
+          role: security-reviewer
+          number: ${{ inputs.pr_number }}
+          head: ${{ steps.sha.outputs.head }}
+          full_if_risky: "true"
+      - id: role
+        if: steps.since.outputs.same != 'true'
+        uses: ./.office/.github/actions/role
+        with:
+          role: security-reviewer
+          ticket: ${{ inputs.pr_number }}
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.REVIEW_TOOLS }}
+          json_schema: ${{ env.REVIEW_SCHEMA }}
+          max_turns: "25"
+          task: |
+            Do a security and privacy review of pull request #${{ inputs.pr_number }} (gh pr diff ${{ inputs.pr_number }}).
+            Post one PR comment with your findings by severity. If nothing is security-relevant, say so in one line.
+            Set must_fix to true only for a real vulnerability or leaked secret.
+            You are reviewing commit ${{ steps.sha.outputs.head }}: put the line "Reviewed: ${{ steps.sha.outputs.head }}" right under your heading.
+            ${{ env.CI_NOTE }}
+            ${{ steps.since.outputs.note }}
+
+  qa-tester:
+    needs: scope
+    if: needs.scope.outputs.reviewed != 'true'
+    # The same macOS check as the developer job in office.yml.
+    runs-on: ${{ inputs.qa_role == 'mobile-qa-tester' && (github.server_url == 'https://github.com' || contains(vars.OFFICE_RUNNER_LABELS, 'macos-latest')) && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 95
+    permissions: { contents: read, pull-requests: write, issues: write }
+    outputs:
+      # On Gitea a reviewer that already reviewed this commit isn't run again; its Must fix comes from that review.
+      must_fix: ${{ steps.since.outputs.same == 'true' && steps.since.outputs.must_fix || fromJSON(steps.role.outputs.result || '{"must_fix":true}').must_fix }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "refs/pull/${{ inputs.pr_number }}/head", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      # On Gitea QA reads CI's result instead of running the checks, so it needs no install (#123).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: github.server_url == 'https://github.com' && hashFiles('requirements*.txt', 'pyproject.toml') != ''
+        with: { python-version: "3.12" }
+      - name: Install dependencies
+        if: github.server_url == 'https://github.com' && hashFiles('requirements*.txt', 'pyproject.toml') != ''
+        run: |
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt
+          elif [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install ruff pytest
+      # A reviewer that already reviewed an earlier commit of this PR reads only what changed (#500).
+      - id: sha
+        run: echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: since
+        uses: ./.office/.github/actions/review-since
+        with:
+          role: ${{ inputs.qa_role }}
+          number: ${{ inputs.pr_number }}
+          head: ${{ steps.sha.outputs.head }}
+      - id: role
+        if: steps.since.outputs.same != 'true'
+        uses: ./.office/.github/actions/role
+        with:
+          role: ${{ inputs.qa_role }}
+          ticket: ${{ inputs.pr_number }}
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.REVIEW_TOOLS }}
+          json_schema: ${{ env.REVIEW_SCHEMA }}
+          max_turns: "30"
+          task: |
+            Test pull request #${{ inputs.pr_number }}. Read the PR and the issue it closes for the acceptance criteria.
+            ${{ env.CI_NOTE || 'Run the automated checks that exist (tests, typecheck, lint).' }} There is no browser in this run, so test by
+            reading the code against each acceptance criterion and say which ones you could not verify.
+            Post one PR comment with pass/fail per criterion and a Ready / Not ready verdict.
+            Set must_fix to true if the verdict is Not ready.
+            You are reviewing commit ${{ steps.sha.outputs.head }}: put the line "Reviewed: ${{ steps.sha.outputs.head }}" right under your heading.
+            ${{ steps.since.outputs.note }}
+
+  fix:
+    needs: [scope, code-reviewer, security-reviewer, qa-tester]
+    # !cancelled(): a security review skipped for a docs-only PR must not skip the fix round.
+    if: |
+      !cancelled() && inputs.allow_fix && needs.scope.result == 'success' &&
+      needs.code-reviewer.result == 'success' && needs.qa-tester.result == 'success' &&
+      (needs.security-reviewer.result == 'success' ||
+       (needs.security-reviewer.result == 'skipped' && needs.scope.outputs.docs_only == 'true')) && (
+        needs.code-reviewer.outputs.must_fix == 'true' ||
+        needs.security-reviewer.outputs.must_fix == 'true' ||
+        needs.qa-tester.outputs.must_fix == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    permissions: { contents: write, pull-requests: write, issues: write }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - id: branch
+        run: echo "name=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName -q .headRefName)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ steps.branch.outputs.name }}", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - uses: ./.office/.github/actions/role
+        with:
+          role: ${{ inputs.developer }}
+          ticket: ${{ inputs.pr_number }}
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Edit,Write,Bash(git:*),Bash(python -m pytest:*),Bash(ruff:*),Bash(pip install -r:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh issue list:*),Bash(gh issue create:*)"
+          max_turns: "60"
+          task: |
+            The reviewers asked for changes on pull request #${{ inputs.pr_number }}, branch ${{ steps.branch.outputs.name }}.
+            Read every review comment (gh pr view ${{ inputs.pr_number }} --comments). Fix all "Must fix" items
+            and anything QA marked as failing. Run the checks from CLAUDE.md until they pass, and re-read your own
+            diff (git diff origin/${{ github.event.repository.default_branch }}...HEAD) so the next review round finds nothing new. Commit with a clear message and git push to the same branch.
+            Then post one PR comment listing what you fixed and anything you chose not to fix and why.
+
+  # Pushes made with the office's token (a fix round, an office PR) start no CI, so start it here
+  # when nothing did. Its own job, so the Claude roles never hold a token that can start workflows.
+  start-ci:
+    needs: [scope, fix]
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.reviewed != 'true' }}
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, pull-requests: read, actions: write, checks: read }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: .github/actions }
+      - id: pr
+        run: gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,headRefOid -q '"branch=\(.headRefName)\nhead=\(.headRefOid)"' >> "$GITHUB_OUTPUT"
+      # Skipped on the PR that adds this action, before it is on main.
+      - if: hashFiles('.office/.github/actions/start-ci/action.yml') != ''
+        uses: ./.office/.github/actions/start-ci
+        with:
+          branch: ${{ steps.pr.outputs.branch }}
+          sha: ${{ steps.pr.outputs.head }}
+
+  approver:
+    needs: [scope, code-reviewer, security-reviewer, qa-tester, fix, start-ci]
+    # The security review may be skipped only because the PR is docs only. A failed fix round
+    # still gets a verdict (a mechanical CHANGES REQUESTED, below), so the PR doesn't sit without one.
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.code-reviewer.result == 'success' && (needs.security-reviewer.result == 'success' || (needs.security-reviewer.result == 'skipped' && needs.scope.outputs.docs_only == 'true')) && needs.qa-tester.result == 'success' }}
+    # The fast lane (#1328): OFFICE_FAST_RUNNER names its runner label; unset, this is ubuntu-latest as before.
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 80
+    # One approver per PR at a time, shared with the "role: approver" label (role-labels.yml), so a
+    # second request waits for the first verdict and then finds it (#498).
+    concurrency:
+      group: approver-${{ inputs.pr_number }}
+      cancel-in-progress: false
+    permissions: { actions: read, contents: read, pull-requests: write, issues: write, checks: read }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      # Check out the branch itself, not refs/pull/N/head, which can lag right
+      # after the fix round pushes.
+      - id: branch
+        run: echo "name=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName -q .headRefName)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ steps.branch.outputs.name }}", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      - id: sha
+        run: echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # A commit that is already approved stays approved: no second Claude run on the same head
+      # (#498), for example when the desk and a "role: approver" label both ask. A CHANGES
+      # REQUESTED is looked at again, since asking again is how a blocker gets cleared.
+      - id: existing
+        env:
+          HEAD_SHA: ${{ steps.sha.outputs.head }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate > "$RUNNER_TEMP/comments.json" ||
+            echo "[]" > "$RUNNER_TEMP/comments.json"
+          # Before this script is on main (or if it fails), the approver just runs as usual.
+          result=$(python3 -I .office/scripts/approver_shortcut.py --head "$HEAD_SHA" --comments "$RUNNER_TEMP/comments.json") ||
+            result='{"found": false, "approve": false, "reason": "could not check for an earlier verdict"}'
+          echo "$(jq -r .reason <<<"$result")"
+          echo "found=$(jq -r .found <<<"$result")" >> "$GITHUB_OUTPUT"
+          echo "approve=$(jq -r .approve <<<"$result")" >> "$GITHUB_OUTPUT"
+      # CI already runs ruff and pytest on every head, so the approver reads that result
+      # instead of installing everything and running the checks again (#503).
+      # Skipped on the PR that adds this action, before it is on main; the approver then reads CI itself.
+      # Not needed when a reviewer's Must fix already decides the verdict (see the next step), so the
+      # job doesn't wait for CI just to post a CHANGES REQUESTED it already knows.
+      - id: ci
+        if: >
+          steps.existing.outputs.found != 'true' && hashFiles('.office/.github/actions/ci-result/action.yml') != '' && !(
+            (needs.fix.result != 'success' || steps.sha.outputs.head == needs.scope.outputs.head) && (
+              needs.code-reviewer.outputs.must_fix == 'true' || needs.security-reviewer.outputs.must_fix == 'true' ||
+              needs.qa-tester.outputs.must_fix == 'true' || needs.fix.result == 'failure'))
+        uses: ./.office/.github/actions/ci-result
+        with:
+          sha: ${{ steps.sha.outputs.head }}
+          # Gitea has one runner slot (#123): waiting here would hold the slot CI needs, so read CI once.
+          wait_seconds: ${{ github.server_url != 'https://github.com' && '0' || '900' }}
+      # No Claude run when the answer is already known (#499): a reviewer found a Must fix and no fix
+      # round pushed a change, or CI isn't green. The verdict then just lists what the reviewers and CI
+      # said, and the approval gate reads it as a failure like any other.
+      - id: mechanical
+        if: steps.existing.outputs.found != 'true'
+        env:
+          STARTED: ${{ needs.scope.outputs.head }}
+          HEAD_SHA: ${{ steps.sha.outputs.head }}
+          FIX: ${{ needs.fix.result }}
+          CODE: ${{ needs.code-reviewer.outputs.must_fix }}
+          SECURITY: ${{ needs.security-reviewer.outputs.must_fix }}
+          QA: ${{ needs.qa-tester.outputs.must_fix }}
+          QA_ROLE: ${{ inputs.qa_role }}
+          CI_STATE: ${{ steps.ci.outputs.state }}
+          CI_SUMMARY: ${{ steps.ci.outputs.summary }}
+        run: |
+          items=()
+          # On our own Gitea (#123) CI that hasn't finished is no blocker yet: no verdict and no Claude run now.
+          # The health check starts the desk again on a commit with no verdict; the reviewers that already
+          # reviewed it are not run again, so only the approver runs, on CI's real result.
+          if [ "$GITHUB_SERVER_URL" != https://github.com ] && { [ "$CI_STATE" = pending ] || [ "$CI_STATE" = missing ]; }; then
+            echo "::notice::$CI_SUMMARY No verdict yet; the health check asks again once CI is done."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "wait=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A fix round that pushed a new commit gets a real review: the reviewers haven't seen it.
+          fix_pushed=false
+          if [ "$FIX" = success ] && [ "$HEAD_SHA" != "$STARTED" ]; then fix_pushed=true; fi
+          if [ "$fix_pushed" = false ]; then
+            [ "$CODE" = true ] && items+=("Fix the Must fix items in the latest code-reviewer comment.")
+            [ "$SECURITY" = true ] && items+=("Fix the Must fix items in the latest security-reviewer comment.")
+            [ "$QA" = true ] && items+=("The $QA_ROLE did not report a pass: fix what its latest comment marked as failing.")
+            [ "$FIX" = failure ] && items+=("The developer's fix round failed, so nothing was fixed automatically.")
+          fi
+          # No state means the CI step was skipped (see above): the approver reads CI itself then.
+          [ -n "$CI_STATE" ] && [ "$CI_STATE" != green ] && items+=("Get CI green on this commit. $CI_SUMMARY")
+          if [ "${#items[@]}" -eq 0 ]; then echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          {
+            echo "### approver"
+            echo "Reviewed: $HEAD_SHA"
+            echo
+            echo "No Claude run this time: the reviewers or CI already found blockers on this commit, so this verdict only collects them. Push a fix and the desk looks again."
+            echo
+            echo "VERDICT: CHANGES REQUESTED"
+            n=1; for item in "${items[@]}"; do echo "$n. $item"; n=$((n + 1)); done
+          } > "$RUNNER_TEMP/verdict.md"
+          cat "$RUNNER_TEMP/verdict.md"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/verdict.md"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+      # An approver that gave a verdict on an earlier commit (a revise round) reads only what changed (#500).
+      - id: since
+        if: steps.existing.outputs.found != 'true' && steps.mechanical.outputs.skip != 'true'
+        uses: ./.office/.github/actions/review-since
+        with:
+          role: approver
+          number: ${{ inputs.pr_number }}
+          head: ${{ steps.sha.outputs.head }}
+      # A fix round can push code to a docs-only PR, so check the files again on this head.
+      # Ordinary PRs get the cheaper approver; risky ones (scripts/approver_model.py, from the
+      # default branch), anything the security reviewer flagged (#502) and PRs for opus tickets
+      # (#1217) get the strong one.
+      - id: scope
+        if: steps.existing.outputs.found != 'true' && steps.mechanical.outputs.skip != 'true'
+        env:
+          SKIPPED: ${{ needs.security-reviewer.result == 'skipped' }}
+          FLAGGED: ${{ needs.security-reviewer.outputs.must_fix == 'true' }}
+          RECHECK: ${{ steps.since.outputs.cheap_recheck }}
+          STRONG: ${{ vars.OFFICE_STRONG_MODEL || 'claude-opus-5-5' }}
+          CHEAP: ${{ vars.OFFICE_MODEL || 'claude-sonnet-5-5' }}
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            -q '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt" || : > "$RUNNER_TEMP/files.txt"
+          docs_only=$(python3 -I .office/scripts/docs_only.py < "$RUNNER_TEMP/files.txt") || docs_only=false
+          # A ticket that can't be read counts as an opus one: the merge gate stays on the strong model.
+          opus=$(python3 -I .office/.github/actions/role/office_model.py --opus-ticket "$PR") || opus=true
+          pick=$(python3 -I .office/scripts/approver_model.py --opus "$opus" --security-flagged "$FLAGGED" < "$RUNNER_TEMP/files.txt") || pick="strong the check failed"
+          if [ "$docs_only" = true ]; then
+            docs_model=$CHEAP
+            if [ "$opus" = true ]; then docs_model=$STRONG; fi
+            echo "The approver runs on $docs_model: the PR only changes design notes."
+            echo "model=$docs_model" >> "$GITHUB_OUTPUT"
+            echo "note=This PR only changes design notes, so there was no security review. Still flag any command, URL or setting it adds." >> "$GITHUB_OUTPUT"
+          elif [ "$SKIPPED" = true ]; then
+            echo "The approver runs on $STRONG: the security review was skipped but the PR now changes code."
+            echo "model=$STRONG" >> "$GITHUB_OUTPUT"
+            echo "note=The security review was skipped because the PR was docs only, but it now changes other files. Do the security and privacy review yourself and treat any real issue as a blocker." >> "$GITHUB_OUTPUT"
+          elif [ "${pick%% *}" = cheap ]; then
+            echo "The approver runs on $CHEAP: ${pick#* }."
+            echo "model=$CHEAP" >> "$GITHUB_OUTPUT"
+            echo "note=" >> "$GITHUB_OUTPUT"
+          elif [ "$RECHECK" = true ] && [[ "$pick" == "strong it touches"* ]]; then
+            # Its first verdict on this PR was on the strong model; a re-check of fix commits that touch
+            # no risky path uses the cheaper one. A security Must fix still means the strong model.
+            echo "The approver runs on $CHEAP: a re-check of new commits that touch no risky path."
+            echo "model=$CHEAP" >> "$GITHUB_OUTPUT"
+            echo "note=" >> "$GITHUB_OUTPUT"
+          else
+            echo "The approver runs on $STRONG: ${pick#* }."
+            echo "model=$STRONG" >> "$GITHUB_OUTPUT"
+            echo "note=" >> "$GITHUB_OUTPUT"
+          fi
+      - id: role
+        if: steps.existing.outputs.found != 'true' && steps.mechanical.outputs.skip != 'true'
+        uses: ./.office/.github/actions/role
+        env:
+          # The role action picks the approver's model from OFFICE_STRONG_MODEL, so this sets it.
+          OFFICE_STRONG_MODEL: ${{ steps.scope.outputs.model }}
+        with:
+          role: approver
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.REVIEW_TOOLS }}
+          json_schema: '{"type":"object","properties":{"approve":{"type":"boolean"}},"required":["approve"]}'
+          max_turns: "25"
+          task: |
+            Give the final verdict on pull request #${{ inputs.pr_number }}. Read the PR, its diff and every comment from
+            the code-reviewer, security-reviewer, qa-tester and (if any) the developer's fix round. Also check
+            gh pr view ${{ inputs.pr_number }} --json mergeable and treat a merge conflict as a blocker.
+            ${{ steps.ci.outputs.summary || format('Read CI''s result with gh pr checks {0}.', inputs.pr_number) }} Don't run the checks yourself: CI ran them. Anything but a pass
+            (failed, still running or not run) is a ❌ on checklist item 2 and blocks an APPROVE.
+            If a developer pushed a fix round, read its diff yourself, because the reviewers have not seen the fixed code.
+            You are reviewing commit ${{ steps.sha.outputs.head }}. Put the line
+            "Reviewed: ${{ steps.sha.outputs.head }}" right under your heading.
+            ${{ steps.scope.outputs.note }}
+            ${{ steps.since.outputs.note }}
+            Post one PR comment with your checklist and the VERDICT line. Set approve to match the verdict.
+      - name: Label the verdict
+        if: steps.mechanical.outputs.wait != 'true'
+        env:
+          APPROVE: ${{ steps.existing.outputs.found == 'true' && steps.existing.outputs.approve || fromJSON(steps.role.outputs.result || '{}').approve }}
+        run: |
+          gh label create ready-to-merge --repo "$GITHUB_REPOSITORY" --color 0e8a16 --force
+          gh label create changes-requested --repo "$GITHUB_REPOSITORY" --color d93f0b --force
+          if [ "$APPROVE" = "true" ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label ready-to-merge --remove-label changes-requested
+          else
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label changes-requested --remove-label ready-to-merge
+          fi

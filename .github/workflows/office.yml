@@ -1,0 +1,349 @@
+# The office pipeline. Add the "office" label to an issue and each role picks up
+# the work in turn: product manager -> solution architect (if needed) -> UI or
+# conversation designer (if needed) -> developer opens a PR -> code reviewer, security
+# reviewer, QA tester -> developer fix round -> approver. Dilshan merges.
+name: Office pipeline
+# The manager finds runs by this title, so keep "#<issue>" in it.
+run-name: "Office #${{ github.event.issue.number || inputs.issue_number }}"
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue to run through the office
+        required: true
+        type: number
+
+concurrency:
+  group: office-issue-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+  GH_TOKEN: ${{ github.token }}
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+  ISSUE: ${{ github.event.issue.number || inputs.issue_number }}
+  READ_TOOLS: "Read,Grep,Glob,WebSearch,WebFetch,Bash(gh issue view:*),Bash(gh issue comment:*)"
+  DEVELOPERS: '["backend-developer","voice-engineer","ai-engineer","frontend-developer","ios-developer","integrations-engineer","automation-engineer","ml-engineer","performance-engineer","reliability-engineer","bug-fix-engineer"]'
+
+jobs:
+  product-manager:
+    # Only the repository owner can start the pipeline: with the "office" label, the
+    # Run button, or through the office manager (a dispatch by this repo's own token,
+    # checked below to be one of the owner's tickets or one he queued). Every later job needs this one,
+    # so they are skipped too; keep any new entry job guarded the same way.
+    if: |
+      (github.event_name == 'issues' && github.event.sender.login == (vars.OFFICE_OWNER || github.repository_owner) && github.event.label.name == 'office') ||
+      (github.event_name == 'workflow_dispatch' && (github.event.sender.login == (vars.OFFICE_OWNER || github.repository_owner) || github.event.sender.login == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.event.sender.login))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions: { contents: read, issues: write }
+    outputs:
+      plan: ${{ steps.role.outputs.result }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event.sender.login != (vars.OFFICE_OWNER || github.repository_owner)
+        with: { path: .gate, sparse-checkout: scripts }
+      - name: Check the ticket is the owner's
+        if: github.event.sender.login != (vars.OFFICE_OWNER || github.repository_owner)
+        env:
+          OFFICE_BUILD_IDEAS: ${{ vars.OFFICE_BUILD_IDEAS || 'true' }}
+          OFFICE_BUILD_ROLE_TICKETS: ${{ vars.OFFICE_BUILD_ROLE_TICKETS || 'false' }}
+          OFFICE_BUILD_ROLE_BUGS: ${{ vars.OFFICE_BUILD_ROLE_BUGS || 'true' }}
+          OFFICE_BOT_QUEUE_MILESTONES: ${{ vars.OFFICE_BOT_QUEUE_MILESTONES }}
+          OFFICE_QUEUE_BOT: ${{ vars.OFFICE_QUEUE_BOT }}  # set on Gitea; empty = the bot can't queue
+        run: |
+          author=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json author -q .author.login)
+          # The office's own tickets (ideas, and the bugs and features roles file) are built without Dilshan,
+          # but only untouched ones: scripts/office_manager.py office_ticket_ok() is the rule, the same one the
+          # manager uses. Every role reads the comments as part of the spec; the ideas run and the manager
+          # lock each ticket before it is built, which keeps strangers out later. Keep those locks.
+          if python3 -I .gate/scripts/office_bots.py --is-bot "$author" &&
+             python .gate/scripts/office_manager.py --office-ticket "$ISSUE"; then exit 0; fi
+          # Someone else's ticket counts once the owner added office-queue to it.
+          queued_by=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/events" \
+            --jq '.[] | select(.event == "labeled" and .label.name == "office-queue") | .actor.login' | tail -n 1)
+          # The office bot's office-queue counts only in the milestones Dilshan listed (#1011, same rule as the
+          # manager's queue_counts()).
+          milestone=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json milestone -q '.milestone.title // ""')
+          bot_ok=$(QUEUED_BY="$queued_by" MILESTONE="$milestone" python3 -I -c 'import os
+          listed = {m.strip() for m in os.environ.get("OFFICE_BOT_QUEUE_MILESTONES", "").split(",") if m.strip()}
+          bot, who, ms = os.environ["OFFICE_QUEUE_BOT"].strip(), os.environ["QUEUED_BY"], os.environ["MILESTONE"]
+          print("yes" if bot and who == bot and ms and ms in listed else "no")')
+          if [ "$author" != "$OFFICE_OWNER" ] && [ "$queued_by" != "$OFFICE_OWNER" ] && [ "$bot_ok" != "yes" ]; then
+            echo "::error::#$ISSUE was opened by $author and not queued by the owner. The manager only starts the owner's tickets."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - id: role
+        uses: ./.office/.github/actions/role
+        with:
+          role: product-manager
+          ticket: ${{ env.ISSUE }}
+          prior_work: "true"
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.READ_TOOLS }}
+          max_turns: "20"
+          json_schema: '{"type":"object","properties":{"needs_architecture":{"type":"boolean"},"needs_design":{"type":"boolean"},"designer":{"type":"string","enum":["ui-designer","conversation-designer"],"description":"ui-designer for the face, conversation-designer for voice, persona and wording"},"developer":{"type":"string","enum":${{ env.DEVELOPERS }}},"go":{"type":"boolean","description":"false if the issue is unclear or out of scope"}},"required":["needs_architecture","needs_design","designer","developer","go"]}'
+          task: |
+            Pick up issue #${{ env.ISSUE }} (gh issue view ${{ env.ISSUE }} --comments).
+            Write the spec as one issue comment: goal, user stories, acceptance criteria (a checklist QA can test),
+            what is out of scope, and which role builds it. Keep it small enough for one pull request.
+            Set needs_architecture for new components, the audio pipeline, Claude context or memory, tools that act on
+            the PC, or anything touching the microphone, recordings or the API key.
+            Set needs_design for visible changes to the face (designer ui-designer) or changes to what ARVEX says and
+            how it sounds (designer conversation-designer). Pick the developer who owns most of the work (the ticket's "Owner role" line is a good hint):
+            ios-developer for the iPhone app, integrations-engineer for SMS, calls, email and remote access,
+            automation-engineer for acting on the PC, ml-engineer for wake word training, voice lock and voice clone,
+            bug-fix-engineer for any bug (the bug label, or a title starting "Bug:" or "Idea: Fix").
+            If the issue is unclear, ask your questions in the comment and set go to false.
+
+  solution-architect:
+    needs: product-manager
+    if: fromJSON(needs.product-manager.outputs.plan).go && fromJSON(needs.product-manager.outputs.plan).needs_architecture
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions: { contents: read, issues: write }
+    steps:
+      # On Gitea: the gh stand-in, so the role action can read the ticket's opus label (#1217, docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - uses: ./.office/.github/actions/role
+        with:
+          role: solution-architect
+          ticket: ${{ env.ISSUE }}
+          prior_work: "true"
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.READ_TOOLS }}
+          max_turns: "25"
+          task: |
+            Read issue #${{ env.ISSUE }} and the product manager's spec in its comments.
+            Post your design notes as one issue comment: components, interfaces and events, latency budget, and risks.
+            Do not change any files.
+
+  designer:
+    needs: [product-manager, solution-architect]
+    if: ${{ !cancelled() && needs.product-manager.result == 'success' && fromJSON(needs.product-manager.outputs.plan).go && fromJSON(needs.product-manager.outputs.plan).needs_design && needs.solution-architect.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions: { contents: read, issues: write }
+    steps:
+      # On Gitea: the gh stand-in, so the role action can read the ticket's opus label (#1217, docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - uses: ./.office/.github/actions/role
+        with:
+          role: ${{ fromJSON(needs.product-manager.outputs.plan).designer }}
+          ticket: ${{ env.ISSUE }}
+          prior_work: "true"
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: ${{ env.READ_TOOLS }}
+          max_turns: "25"
+          task: |
+            Read issue #${{ env.ISSUE }} and the spec and design notes in its comments.
+            Post your design as one issue comment, using what already exists in the repo. For the face: each state
+            (idle, listening, thinking, speaking), transitions, tokens and motion. For voice: the exact phrases,
+            persona or prompt changes, and sample dialogues. Do not change any files; the developer builds it.
+
+  developer:
+    needs: [product-manager, solution-architect, designer]
+    if: ${{ !cancelled() && needs.product-manager.result == 'success' && fromJSON(needs.product-manager.outputs.plan).go && needs.solution-architect.result != 'failure' && needs.designer.result != 'failure' }}
+    # iPhone work needs Xcode, which only macOS runners have: GitHub's, or ours once OFFICE_RUNNER_LABELS lists
+    # macos-latest. Without one the job would wait forever, so it runs on Linux and says what it could not compile.
+    runs-on: ${{ fromJSON(needs.product-manager.outputs.plan).developer == 'ios-developer' && (github.server_url == 'https://github.com' || contains(vars.OFFICE_RUNNER_LABELS, 'macos-latest')) && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 95
+    permissions: { contents: write, pull-requests: write, issues: write }
+    outputs:
+      pr_number: ${{ steps.pr.outputs.number }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: hashFiles('requirements*.txt', 'pyproject.toml') != ''
+        with: { python-version: "3.12" }
+      - name: Install dependencies
+        if: hashFiles('requirements*.txt', 'pyproject.toml') != ''
+        run: |
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt
+          elif [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install ruff pytest
+      # Fable overflow (#1169), only while the repo variable OFFICE_FABLE_OVERFLOW is "on" (off by default, Dilshan's
+      # sign-off): the mode comes from the usage watch's bot comment, the fable-overflow label from the manager.
+      - name: Check Fable overflow
+        id: usage
+        if: vars.OFFICE_FABLE_OVERFLOW == 'on'
+        run: python3 scripts/usage_scope.py --overflow-for "$ISSUE" >> "$GITHUB_OUTPUT"
+      - id: role
+        uses: ./.office/.github/actions/role
+        with:
+          role: ${{ fromJSON(needs.product-manager.outputs.plan).developer }}
+          overflow: ${{ steps.usage.outputs.overflow || 'false' }}
+          usage_mode: ${{ steps.usage.outputs.usage_mode }}
+          ticket: ${{ env.ISSUE }}
+          prior_work: "true"
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Edit,Write,Bash(git:*),Bash(python -m pytest:*),Bash(ruff:*),Bash(pip install -r:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh pr create:*),Bash(gh pr view:*)"
+          # Developers get the most turns: every problem they catch themselves saves a review round.
+          max_turns: "80"
+          json_schema: '{"type":"object","properties":{"pr_number":{"type":"integer"}},"required":["pr_number"]}'
+          task: |
+            Build issue #${{ env.ISSUE }}. Read it with all comments: the spec, design notes and designs are there.
+            1. git checkout -b office/issue-${{ env.ISSUE }}
+            2. Implement it, with tests where the repo has them. Run the checks that exist (tests, typecheck, lint)
+               and fix what fails until they all pass.
+            3. Review your own diff (git diff origin/${{ github.event.repository.default_branch }}...HEAD) before anyone
+               else does, the way the code reviewer, security reviewer and QA tester will: tick off each acceptance
+               criterion in the issue, look for bugs, missing tests, secrets, anything that listens beyond 127.0.0.1 or
+               sends audio out, and fix every problem you find. Then run the checks again. Each review round costs far
+               more than fixing it now.
+            4. Commit with clear messages and git push -u origin office/issue-${{ env.ISSUE }}
+            5. Open a pull request with gh pr create against the default branch. The body says what changed, how you
+               checked it (which criteria you ticked off), and "Closes #${{ env.ISSUE }}" only if every acceptance item on the issue is done and checked in this PR (including any manual check by Dilshan); otherwise "Part of #${{ env.ISSUE }}" and what is left (when unsure, "Part of"). Write the body to a file and pass --body-file.
+            Return the new PR number as pr_number.
+      # The developer can push but fail to open the PR (or return a wrong number). Open it
+      # from the pushed branch, and fail the run when there is nothing to review.
+      - name: Make sure the PR exists
+        id: pr
+        env:
+          RESULT: ${{ steps.role.outputs.result }}
+        run: |
+          branch="office/issue-$ISSUE"
+          pr=$(jq -r '.pr_number | numbers' <<<"${RESULT:-null}"); pr=${pr:-0}
+          if [ "$pr" -gt 0 ] && gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json number >/dev/null 2>&1; then
+            echo "number=$pr" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number -q '.[0].number // empty')
+          if [ -z "$pr" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            title=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json title -q .title)
+            # Part of, not Closes (#1947): nobody has checked the acceptance items, and an unsure PR says "Part of"
+            printf '%s\n\nPart of #%s\n' "Built by the office for #$ISSUE. The developer pushed this branch but opened no PR, so the office did; nobody has checked yet which acceptance items are done." "$ISSUE" > "$RUNNER_TEMP/pr-body.md"
+            url=$(gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md")
+            pr="${url##*/}"
+          fi
+          if [ -z "$pr" ]; then
+            echo "::error::The developer pushed no branch and opened no PR for #$ISSUE."
+            exit 1
+          fi
+          echo "number=$pr" >> "$GITHUB_OUTPUT"
+
+  review:
+    needs: [product-manager, developer]
+    if: ${{ !cancelled() && needs.developer.result == 'success' }}
+    # actions and checks: the review desk starts CI if nothing did and the approver reads it (#503).
+    permissions: { contents: write, pull-requests: write, issues: write, actions: write, checks: read }
+    # One review desk per PR at a time on our own Gitea (#123): a second ask waits, then finds the verdict
+    # on that commit and stops. On GitHub each run keeps a group of its own, as before.
+    concurrency:
+      group: ${{ github.server_url != 'https://github.com' && format('review-desk-{0}', needs.developer.outputs.pr_number) || format('review-desk-run-{0}', github.run_id) }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/office-review.yml
+    with:
+      pr_number: ${{ fromJSON(needs.developer.outputs.pr_number) }}
+      allow_fix: true
+      developer: ${{ fromJSON(needs.product-manager.outputs.plan).developer }}
+      qa_role: ${{ fromJSON(needs.product-manager.outputs.plan).developer == 'ios-developer' && 'mobile-qa-tester' || 'qa-tester' }}
+    secrets: inherit
+
+  # Hand the ticket's slot back to the manager: in-review when a PR is up,
+  # needs-info when the product manager asked questions, office-failed otherwise.
+  wrap-up:
+    needs: [product-manager, developer, review]
+    if: ${{ always() && needs.product-manager.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, issues: write, actions: write }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - env:
+          PM: ${{ needs.product-manager.result }}
+          GO: ${{ needs.product-manager.outputs.plan && fromJSON(needs.product-manager.outputs.plan).go }}
+          DEV: ${{ needs.developer.result }}
+          PR: ${{ needs.developer.outputs.pr_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          AUTOPILOT: ${{ startsWith(vars.OFFICE_AUTOPILOT, 'true') }}
+        run: |
+          gh label create in-progress --repo "$GITHUB_REPOSITORY" --color 1d76db --force >/dev/null
+          gh label create in-review --repo "$GITHUB_REPOSITORY" --color fbca04 --force >/dev/null
+          gh label create needs-info --repo "$GITHUB_REPOSITORY" --color d876e3 --force >/dev/null
+          gh label create office-failed --repo "$GITHUB_REPOSITORY" --color b60205 --force >/dev/null
+          edit() { gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --remove-label in-progress "$@"; }
+          if [ "$DEV" = "success" ]; then
+            edit --add-label in-review --remove-label office-failed
+          elif [ "$PM" = "success" ] && [ "$GO" = "false" ]; then
+            edit --add-label needs-info
+          else
+            edit --add-label office-failed
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "### engineering-manager
+          The office run for this ticket did not finish ($RUN_URL). The manager retries a failed ticket once; after a second failure it waits for Dilshan."
+          fi
+          # fable-overflow is for this one developer run (#1169): take it off, so a later Run button or office label
+          # can't put the ticket on Fable without a boost slot. The manager adds it again when it starts one there.
+          if labels=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json labels -q '.labels[].name'); then
+            if printf '%s\n' "$labels" | grep -qx fable-overflow; then
+              gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --remove-label fable-overflow \
+                || echo "::warning::Could not remove fable-overflow from #$ISSUE"
+            fi
+          else echo "::warning::Could not read #$ISSUE's labels to remove fable-overflow"; fi
+          # Refill the slot straight away instead of waiting for the schedule.
+          if [ "$AUTOPILOT" = "true" ]; then gh workflow run office-manager.yml --repo "$GITHUB_REPOSITORY" || true; fi
+          # Start CI on the new or fixed PR. Runs made with the workflow token don't
+          # fire office-ci.yml's workflow_run trigger, so dispatch it directly.
+          if [ "$DEV" = "success" ]; then
+            gh workflow run office-ci.yml --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not start Office CI"
+          fi

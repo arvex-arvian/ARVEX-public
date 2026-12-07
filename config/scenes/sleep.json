@@ -1,0 +1,13 @@
+{
+  "name": "sleep",
+  "phrases": ["sleep scene", "lights to sleep", "play the sleep scene"],
+  "loop": false,
+  "max_seconds": 30,
+  "desk": null,
+  "steps": [
+    {"zones": {"all": {"on": true, "bri": 120, "fx": 0, "col": [[255, 140, 60]]}}, "hold": 1.5},
+    {"zones": {"all": {"on": true, "bri": 50, "fx": 0, "col": [[255, 100, 30]]}}, "hold": 1.5},
+    {"zones": {"all": {"on": true, "bri": 10, "fx": 0, "col": [[255, 60, 10]]}}, "hold": 1.5},
+    {"zones": {"all": {"on": false}}, "hold": 1}
+  ]
+}

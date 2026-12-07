@@ -1,0 +1,146 @@
+# Publishes a release once its release PR is merged: when the version in
+# pyproject.toml has no tag yet and CHANGELOG.md has an entry for it, tag that
+# commit vX.Y.Z and create the GitHub release with the entry as its notes.
+# If the entry is corrected later, the release's notes are updated to match.
+# A plain script, no AI. Otherwise it does nothing.
+# A new release then gets the one-click Windows installer and its SHA-256 (#93), built on
+# Windows from the tagged commit. "Run workflow" rebuilds them for an existing release.
+name: Publish release
+
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml, CHANGELOG.md]
+  # Merges made by the office's own token don't start push workflows, so also
+  # check after the office's auto-merge and manager runs.
+  workflow_run:
+    workflows: [Office auto-merge, Office manager]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Rebuild the installer for this release (vX.Y.Z). Empty: the current version's release."
+        required: false
+        default: ""
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_dispatch' || github.actor == (vars.OFFICE_OWNER || github.repository_owner)
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", fetch-depth: 0 }
+      - name: Publish the release if it is new
+        id: publish
+        env:
+          TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
+        run: |
+          # Run workflow with a tag: only rebuild that release's installer.
+          if [ -n "$TAG_INPUT" ]; then
+            if ! [[ "$TAG_INPUT" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::tag must look like v1.2.3"; exit 1
+            fi
+            if ! gh release view "$TAG_INPUT" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null; then
+              echo "::error::There is no release $TAG_INPUT to attach the installer to (see the error above)"; exit 1
+            fi
+            echo "tag=$TAG_INPUT" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          set +e
+          version=$(python3 scripts/release_notes.py --notes "$RUNNER_TEMP/notes.md")
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then echo "No changelog entry for this version, nothing to publish."; exit 0; fi
+          if [ "$code" -ne 0 ]; then echo "::error::release_notes.py failed, see the error above"; exit "$code"; fi
+          tag="v$version"
+          if body=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null); then
+            # Keep the release page in step with a corrected changelog entry.
+            if [ "$(printf '%s' "$body" | tr -d '\r')" != "$(tr -d '\r' < "$RUNNER_TEMP/notes.md")" ]; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
+              echo "Updated the notes of $tag" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$tag is already released."
+            fi
+            # Run workflow on a released version rebuilds its installer.
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "tag=$tag" >> "$GITHUB_OUTPUT"; fi
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::warning::Tag $tag exists without a release; create the release by hand."
+            exit 0
+          fi
+          # Tag the commit that set this version, not whatever merged after it.
+          target=$(git log -1 --format=%H -S"version = \"$version\"" -- pyproject.toml)
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "${target:-$(git rev-parse HEAD)}" \
+            --title "ARVEX $tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          echo "Published $tag" >> "$GITHUB_STEP_SUMMARY"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # Our Gitea runners are Linux only (docs/gitea.md), so the installer job runs on GitHub only.
+      - name: Say the installer is missing on Gitea
+        if: steps.publish.outputs.tag != '' && github.server_url != 'https://github.com'
+        env:
+          TAG: ${{ steps.publish.outputs.tag }}
+        run: |
+          echo "::warning::$TAG has no installer: there is no Windows runner here to build it"
+          echo "**$TAG has no installer**: no Windows runner here. Build it with \`python scripts\\build_installer.py\` on Windows." >> "$GITHUB_STEP_SUMMARY"
+
+  # The one-click Windows installer (#93), from the tagged commit, attached to the release with its SHA-256.
+  # The release is already published: if this fails, the release stays and the summary says what's missing.
+  installer:
+    needs: publish
+    if: needs.publish.outputs.tag != '' && github.server_url == 'https://github.com'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.publish.outputs.tag }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "refs/tags/${{ needs.publish.outputs.tag }}", persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: Install Inno Setup (pinned)
+        run: choco install innosetup --version 6.4.3 --allow-downgrade --no-progress -y
+      - name: Build the installer
+        run: |
+          python scripts/build_installer.py
+          exe="build/installer/ARVEX-Setup-${TAG#v}.exe"
+          if [ ! -f "$exe" ] || [ ! -f "$exe.sha256" ]; then
+            echo "::error::$exe and its .sha256 weren't built: is pyproject.toml's version ${TAG#v} at $TAG?"; exit 1
+          fi
+          cat "$exe.sha256"
+      - name: Attach it to the release
+        run: |
+          exe="build/installer/ARVEX-Setup-${TAG#v}.exe"
+          # --clobber replaces the files of an earlier run instead of adding a second copy.
+          gh release upload "$TAG" "$exe" "$exe.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+          echo "Attached ARVEX-Setup-${TAG#v}.exe and its SHA-256 to $TAG" >> "$GITHUB_STEP_SUMMARY"
+      - name: Say the installer is missing
+        if: failure()
+        run: |
+          echo "::error::$TAG has no installer: the build or upload failed, see the steps above"
+          echo "**$TAG has no installer**: the build or upload failed (the release itself is published). Fix it, then Run workflow with tag $TAG." >> "$GITHUB_STEP_SUMMARY"

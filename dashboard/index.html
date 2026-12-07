@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ARVEX office">
+<meta name="theme-color" content="#070b14">
+<script>
+  // Night theme unless this browser chose light before. Set before the page draws, so it never flashes.
+  try { document.documentElement.dataset.theme = localStorage.getItem("arvex-theme") === "light" ? "light" : "dark"; }
+  catch (e) { document.documentElement.dataset.theme = "dark"; }
+</script>
+<title>ARVEX office live</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%232a78d6'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="office.css">
+</head>
+<body>
+<main>
+<header>
+  <h1>ARVEX office, live</h1>
+  <span class="live"><span class="dot" id="dot"></span><span id="fresh">Loading…</span></span>
+  <button class="btn" id="refresh" type="button">Refresh</button>
+  <button class="btn" id="theme" type="button"></button>
+</header>
+<nav aria-label="Sections">
+  <a href="#now">Working now</a><a href="#slow">Why slow</a><a href="#trends">Over time</a><a href="#tickets">Tickets and ETAs</a><a href="#usage">Claude usage</a>
+  <a href="#earning">Earning</a><a href="#prs">Review queue</a><a href="#merges">Merges</a><a href="#activity">Activity</a><a href="#problems">Problems</a><a href="abilities.html">What ARVEX can do</a>
+</nav>
+<div id="banner"></div>
+<div class="plain" id="plain"><b>In plain words</b><span>Loading the office…</span></div>
+<div class="tiles" id="tiles"></div>
+
+<section id="now">
+  <h2>Who is working right now</h2>
+  <p class="how">Each card is one AI worker working at this moment (or marked "waiting for a runner"): their job, the ticket, and how long they've been on it. Tap a card to watch it on GitHub. This part checks GitHub every 3 minutes while the page is open.</p>
+  <div class="workers" id="workers"></div>
+  <p class="how" id="robots" style="margin-top:8px"></p>
+</section>
+
+<section id="slow">
+  <h2>What's slowing the office down</h2>
+  <p class="how">Each line is one AI employee (or the whole office) held up right now, and why: waiting for a free test runner on the laptop, a slow run, PRs waiting for review, the usage limit, a merge conflict, or a blocked or failed ticket. It updates with the snapshot every 10 minutes.</p>
+  <ul class="list" id="slowList"></ul>
+</section>
+
+<section id="trends">
+  <h2>The office over time</h2>
+  <p class="how">How to read this: pick a time range with the buttons, or drag sideways across any chart (or the "whole history" strip) to zoom into that stretch. Double-tap a chart or press Reset to go back. All charts share the same range, in Melbourne time. Hover or tap a chart for the exact numbers.</p>
+  <div class="ranges" id="ranges" role="group" aria-label="Time range"></div>
+  <div class="custom">
+    <label>From <input type="datetime-local" id="rangeFrom"></label>
+    <label>To <input type="datetime-local" id="rangeTo"></label>
+    <button class="btn" id="rangeApply" type="button">Show</button>
+  </div>
+  <div class="card"><b>Whole history</b><p class="how" style="margin:0 0 4px">AI jobs over every day the dashboard has kept (up to 30 days). The blue box is the range shown below; drag here to pick another.</p><div id="overview"></div></div>
+  <div class="plain" id="trendPlain"><b>In plain words</b><span>Loading the history…</span></div>
+  <div class="grid2 trendgrid" id="trendCharts"></div>
+  <details><summary>Show these numbers as a table</summary><div class="tablewrap" id="trendTable"></div></details>
+</section>
+
+<section id="tickets">
+  <h2>Tickets: who is on it and when it's due</h2>
+  <p class="how">How to read this: the coloured bar shows how many open tickets sit at each stage. Below, every ticket with its stage, who has it, and its ETA. A red ETA means the date has passed.</p>
+  <div class="card">
+    <div class="stack" id="stageBar" role="img"></div>
+    <div class="legend" id="stageLegend"></div>
+  </div>
+  <div class="chips" id="stageChips"></div>
+  <input type="search" id="q" placeholder="Search tickets, e.g. voice, #865, Ben">
+  <div class="tickets" id="ticketList"></div>
+  <button class="btn more" id="moreBtn" type="button" hidden>Show more</button>
+</section>
+
+<section id="usage">
+  <h2>Claude usage and cost</h2>
+  <p class="how">How to read this: the office's Claude work, priced as if paid per use (an estimate from each AI job). The long bar is this plan week so far against the office's weekly budget. The red line is where the office pauses itself.</p>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b id="weekTitle">This week</b><span class="how" id="weekReset" style="margin:0"></span></div>
+    <div class="gauge" id="gauge"></div>
+    <div class="gauge-legend" id="gaugeLegend"></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><b>Cost per hour, last 24 hours</b><p class="how">Each bar is one hour (Melbourne time). Hover or tap a bar for the amount.</p><div id="hourChart"></div></div>
+    <div class="card"><b>Cost per day</b><p class="how">Up to the last 7 days that GitHub still keeps records for. Today is the last bar and still growing.</p><div id="dayChart"></div></div>
+    <div class="card"><b>Where the money went, last 24 hours</b><p class="how">Building = developers. Checking = reviewers and testers. Planning = planners and managers. The goal is Building above half.</p><div id="groupChart"></div></div>
+    <div class="card"><b>Top roles by cost, last 24 hours</b><div id="roleChart"></div></div>
+  </div>
+  <p class="how" style="margin-top:8px">Your real Claude plan meter is at <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener">claude.ai usage settings</a>. The detailed usage report is <a href="https://claude.ai/artifact/6RNfg32x9PXWhfhaLyoeWJ" target="_blank" rel="noopener">here</a>.</p>
+</section>
+
+<section id="earning">
+  <h2>Earning tracks and big goals</h2>
+  <p class="how">How to read this: each bar is a big goal (an epic). The filled part is the share of its tickets that are done. The date on the right is when it should be ready.</p>
+  <div class="card" id="epics"></div>
+</section>
+
+<section id="prs">
+  <h2>Review queue (open PRs)</h2>
+  <p class="how">A PR is finished code waiting to join ARVEX. The bar shows where each one is stuck; the list shows the oldest first.</p>
+  <div class="card">
+    <div class="stack" id="prBar"></div>
+    <div class="legend" id="prLegend"></div>
+    <ul class="list" id="prList" style="margin-top:10px"></ul>
+  </div>
+</section>
+
+<section id="merges">
+  <h2>Finished work</h2>
+  <p class="how">Blue = PRs merged into ARVEX. Orange = tickets closed. One pair of bars per day, last 7 days.</p>
+  <div class="grid2">
+    <div class="card"><div class="legend"><span><i style="background:var(--s1)"></i>PRs merged</span><span><i style="background:var(--s2)"></i>Tickets closed</span></div><div id="mergeChart"></div></div>
+    <div class="card"><b id="mergedTodayTitle">Merged today</b><ul class="list" id="mergedToday" style="margin-top:6px"></ul></div>
+  </div>
+</section>
+
+<section id="activity">
+  <h2>Office activity, last 24 hours</h2>
+  <p class="how">Each bar is one hour: how many AI jobs the office finished. Blue = building, orange = checking, green = planning. Tall bars mean a busy office; gaps mean it was idle or paused.</p>
+  <div class="card"><div class="legend"><span><i style="background:var(--s1)"></i>Building</span><span><i style="background:var(--s2)"></i>Checking</span><span><i style="background:var(--s3)"></i>Planning</span></div><div id="runChart"></div></div>
+</section>
+
+<section id="problems">
+  <h2>Problems to look at</h2>
+  <p class="how">Things that went wrong or are stuck. Most fix themselves (the office retries), so only worry if the same one stays here for hours.</p>
+  <div class="grid2">
+    <div class="card"><b>Failed jobs, last 24 hours</b><ul class="list" id="failList" style="margin-top:6px"></ul></div>
+    <div class="card"><b>Stuck tickets (failed, blocked or late)</b><ul class="list" id="stuckList" style="margin-top:6px"></ul></div>
+  </div>
+</section>
+
+<footer>
+  <p>All times are Melbourne time. The full picture refreshes every 10 minutes (a free GitHub robot builds it); "Who is working right now" also checks GitHub live every 3 minutes. Costs are estimates of Claude use, not a bill.</p>
+  <p>On iPhone: tap Share, then "Add to Home Screen", to open this like an app.</p>
+  <p id="repoLinks"></p>
+</footer>
+</main>
+<div id="tip" role="tooltip"></div>
+<script src="office-core.js"></script>
+<script src="office-render.js"></script>
+<script src="office-trends.js"></script>
+<script src="office-trend-draw.js"></script>
+<script src="office-main.js"></script>
+</body>
+</html>

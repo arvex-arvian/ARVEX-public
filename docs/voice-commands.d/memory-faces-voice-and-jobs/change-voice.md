@@ -1,0 +1,1 @@
+| "change voice", "next voice", "try a different voice" | Switches to ARVEX's next voice on this PC (Deep, Michael, Clear, Duo, Heavy, your own voice once it is set up, then round again) and says so in the new voice. Saved over a restart. Any short "change/use/try ... voice" sentence that names no voice moves to the next one, so "use a lower voice" does too |

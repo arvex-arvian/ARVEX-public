@@ -1,0 +1,32 @@
+{
+ "updated": "2026-11-07T01:27:00Z",
+ "days": 30,
+ "covers": {"prs": "2026-10-08T01:27:00Z", "tickets": "2026-10-08T01:27:00Z", "jobs": "2026-10-08T01:27:00Z", "failed": "2026-10-08T01:27:00Z"},
+ "snapshots": [
+  {"t": "2026-11-06T03:27:00Z", "building": 2, "checking": 3, "planning": 1, "open_prs": 6, "open_tickets": 150, "waiting": 140, "stuck": 3, "paused": 0},
+  {"t": "2026-11-06T07:27:00Z", "building": 3, "checking": 4, "planning": 0, "open_prs": 5, "open_tickets": 148, "waiting": 138, "stuck": 3, "paused": 0},
+  {"t": "2026-11-06T11:27:00Z", "building": 1, "checking": 2, "planning": 1, "open_prs": 7, "open_tickets": 146, "waiting": 137, "stuck": 2, "paused": 0},
+  {"t": "2026-11-06T15:27:00Z", "building": 4, "checking": 5, "planning": 1, "open_prs": 4, "open_tickets": 145, "waiting": 136, "stuck": 2, "paused": 0},
+  {"t": "2026-11-06T19:27:00Z", "building": 2, "checking": 3, "planning": 0, "open_prs": 5, "open_tickets": 143, "waiting": 134, "stuck": 2, "paused": 0},
+  {"t": "2026-11-06T23:27:00Z", "building": 3, "checking": 2, "planning": 1, "open_prs": 3, "open_tickets": 141, "waiting": 133, "stuck": 2, "paused": 0},
+  {"t": "2026-11-07T01:27:00Z", "building": 1, "checking": 1, "planning": 0, "open_prs": 8, "open_tickets": 7, "waiting": 3, "stuck": 2, "paused": 0}
+ ],
+ "events": {
+  "pr_opened": {"1520": "2026-11-06T17:57:00Z", "1521": "2026-11-05T18:27:00Z", "1522": "2026-11-06T23:27:00Z", "1510": "2026-11-06T09:00:00Z", "1465": "2026-11-06T12:00:00Z"},
+  "pr_merged": {"1510": "2026-11-06T22:27:00Z", "1465": "2026-11-07T00:27:00Z", "1452": "2026-11-06T14:10:00Z", "1451": "2026-11-06T05:40:00Z"},
+  "ticket_opened": {"1503": "2026-11-06T06:15:00Z", "1507": "2026-11-06T18:20:00Z", "1501": "2026-11-06T00:30:00Z"},
+  "ticket_done": {"1449": "2026-11-06T21:00:00Z", "1437": "2026-11-06T10:15:00Z", "1371": "2026-11-07T00:05:00Z"},
+  "releases": {"v0.0.14": "2026-11-06T15:27:00Z"},
+  "jobs": {
+   "2026-11-06T03:15Z": {"Building": [2, 1.1], "Checking": [3, 0.6], "Planning": [1, 0.2]},
+   "2026-11-06T07:15Z": {"Building": [4, 2.3], "Checking": [5, 0.9], "Planning": [1, 0.2]},
+   "2026-11-06T11:15Z": {"Building": [3, 1.7], "Checking": [4, 0.8]},
+   "2026-11-06T15:15Z": {"Building": [5, 2.9], "Checking": [6, 1.2], "Planning": [2, 0.4]},
+   "2026-11-06T19:15Z": {"Building": [2, 1.0], "Checking": [3, 0.5]},
+   "2026-11-06T23:15Z": {"Building": [3, 1.6], "Checking": [4, 0.7], "Planning": [1, 0.2]},
+   "2026-11-07T01:15Z": {"Building": [2, 1.2], "Checking": [2, 0.4]}
+  },
+  "failed": {"2026-11-06T23:15Z": 1, "2026-11-07T00:45Z": 1},
+  "failed_runs": {"2026-11-06T23:15Z": 2, "2026-11-07T00:45Z": 1}
+ }
+}

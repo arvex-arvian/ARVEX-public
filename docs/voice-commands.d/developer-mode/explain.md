@@ -1,0 +1,1 @@
+| explain | "explain how you work", "how do you work", "how are you built", "walk me through your code" | "how do you work machan", "explain your code no", "aney tell me how you're made" | no | #776 |

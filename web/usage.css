@@ -1,0 +1,28 @@
+/* The private usage page (#966): today, this week and this month per brain source, in the face's colours. */
+:root {
+  --bg: #02060c;
+  --ink: #bdefff;
+  --ink-dim: rgba(160, 220, 245, 0.6);
+  --edge: rgba(70, 200, 255, 0.35);
+  --api: #46c8ff;
+  --max: #ffb84d;
+  --free: #7be0a0;
+  --font: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-weight: 300; letter-spacing: 0.04em; margin: 0 0 8px; }
+.note, .meta { color: var(--ink-dim); }
+.periods { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 24px; }
+.period { border: 1px solid var(--edge); border-radius: 12px; padding: 16px; }
+.period h2 { font-size: 1.1rem; font-weight: 400; margin: 0 0 12px; }
+.row { margin: 10px 0; }
+.label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.95rem; }
+.track { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); margin-top: 4px; overflow: hidden; }
+.bar { height: 100%; border-radius: 5px; width: 0; }
+.bar.w-api { background: var(--api); }
+.bar.w-max { background: var(--max); }
+.bar.w-free { background: var(--free); }
+.error { color: #ff6b6b; }

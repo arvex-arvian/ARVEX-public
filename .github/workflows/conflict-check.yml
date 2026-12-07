@@ -1,0 +1,82 @@
+# No AI and no cost: flags pull requests that have a merge conflict with main.
+# Runs when a PR changes and whenever main moves, because that is when a PR
+# that was fine can start to conflict.
+name: Merge conflict check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  # contents: read lets the Gitea checkout of scripts/ read the repo; without it the checkout got "not found" (#1254).
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  check:
+    # OFFICE_LIGHT_RUNNER names the runner label for small jobs (the free Oracle runners); unset, ubuntu-latest.
+    runs-on: ${{ vars.OFFICE_LIGHT_RUNNER || 'ubuntu-latest' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      EVENT_PR: ${{ github.event.pull_request.number }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      # Gitea sometimes answers "repository not found" for a moment (2 of 56 runs, #1496), so try 3 times.
+      - if: github.server_url != 'https://github.com'
+        id: office-gh
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com' && steps.office-gh.outcome == 'failure'
+        run: rm -rf .office-gh && sleep 20
+      - if: github.server_url != 'https://github.com' && steps.office-gh.outcome == 'failure'
+        id: office-gh-2
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com' && steps.office-gh-2.outcome == 'failure'
+        run: rm -rf .office-gh && sleep 60
+      - if: github.server_url != 'https://github.com' && steps.office-gh-2.outcome == 'failure'
+        id: office-gh-3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: failure() && steps.office-gh-3.outcome == 'failure'
+        run: |
+          echo "::error::Could not check out scripts/ from the default branch after 3 tries. This is a checkout failure on the server, not a merge conflict: re-run the check."
+          exit 1
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - name: Check for conflicts
+        run: |
+          gh label create merge-conflict --repo "$REPO" --color b60205 \
+            --description "This PR conflicts with main and needs updating" --force >/dev/null
+          if [ -n "$EVENT_PR" ]; then prs="$EVENT_PR"; else
+            prs=$(gh pr list --repo "$REPO" --state open --json number -q '.[].number'); fi
+          failed=0
+          for pr in $prs; do
+            # GitHub works out mergeability in the background, so wait for it.
+            state=UNKNOWN
+            for i in $(seq 1 10); do
+              state=$(gh pr view "$pr" --repo "$REPO" --json mergeable -q .mergeable)
+              [ "$state" != "UNKNOWN" ] && break
+              sleep 6
+            done
+            echo "PR #$pr: $state"
+            if [ "$state" = "CONFLICTING" ]; then
+              if ! gh pr view "$pr" --repo "$REPO" --json labels -q '.labels[].name' | grep -qx merge-conflict; then
+                gh pr edit "$pr" --repo "$REPO" --add-label merge-conflict
+                gh pr comment "$pr" --repo "$REPO" --body "### Merge conflict
+          This PR conflicts with \`main\`. Update the branch (merge or rebase \`main\`) and resolve the conflicts before merging. You can also comment \`@claude please resolve the merge conflict with main\`."
+              fi
+              failed=1
+            elif [ "$state" = "MERGEABLE" ]; then
+              gh pr edit "$pr" --repo "$REPO" --remove-label merge-conflict >/dev/null 2>&1 || true
+            fi
+          done
+          # Fail the check on the PR itself so the conflict shows as a red X.
+          if [ -n "$EVENT_PR" ] && [ "$failed" = 1 ]; then exit 1; fi

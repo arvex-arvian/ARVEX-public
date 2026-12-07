@@ -1,0 +1,73 @@
+# Office CI: run the tests on PRs the office opens.
+#
+# PRs opened or pushed by github-actions[bot] get their pull_request runs (CI,
+# Merge conflict check) held at "action_required" until a person approves
+# them, so tests never ran on office PRs. A workflow_dispatch made with the
+# workflow token is allowed, and its checks land on the same head commit. So
+# after each office or review run, start CI on every open same-repo PR whose head
+# has no CI yet. Any branch, not only office/: pushes made with the office's token
+# start no workflows whoever owns the branch (#1246). CI itself runs with read-only
+# permissions and no secrets, exactly as it does for a pull_request run. (The Merge
+# conflict check also runs on every push to main and checks all open PRs, so it
+# needs no help.)
+name: Office CI
+
+on:
+  workflow_run:
+    workflows: [Office pipeline, PR review, Role on label, Claude on mention, Office revise]
+    types: [completed]
+  schedule:
+    - cron: "10,40 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: office-ci
+  cancel-in-progress: false
+
+jobs:
+  start-ci:
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, pull-requests: read, actions: write, checks: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - name: Start CI on PRs that have none
+        run: |
+          # Only same-repo branches: a fork's branch can't be dispatched.
+          gh pr list --repo "$REPO" --state open --limit 100 \
+            --json number,headRefName,headRefOid,headRepositoryOwner \
+            -q '.[] | select(.headRepositoryOwner.login == "'"$GITHUB_REPOSITORY_OWNER"'")
+                    | "\(.number) \(.headRefName) \(.headRefOid)"' > "$RUNNER_TEMP/prs.txt"
+          while read -r pr branch head; do
+            # Covered when this exact commit has a CI test check (the job name
+            # "test (…)" comes from ci.yml) or a dispatched CI run that is still
+            # queued or running. A cancelled run doesn't count, so CI is started
+            # again: Gitea makes a run's jobs when it queues it, so they are listed
+            # as checks even when none of them ever ran (#1246).
+            ran=$(gh api "repos/$REPO/commits/$head/check-runs?per_page=100" \
+              -q '[.check_runs[] | select(.name | startswith("test (")) | select(.conclusion != "cancelled")] | length' </dev/null || echo 0)
+            # Any CI run for this commit, dispatched or pull_request (#2177): one still queued or running, or one that
+            # finished and wasn't cancelled. On Gitea the check-runs read above can come back empty, and the
+            # pull_request run then got a second, dispatched copy of the same commit. A failed read is not "no run":
+            # skip the PR this tick rather than start a copy that may already exist.
+            if ! queued=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&per_page=20" \
+              -q '[.workflow_runs[] | select(.head_sha == "'"$head"'") | select(.status != "completed" or .conclusion != "cancelled")] | length' </dev/null); then
+              echo "::warning::Could not read CI runs for #$pr ($head); trying again next tick."
+              continue
+            fi
+            if [ "${ran:-0}" -gt 0 ] || [ "${queued:-0}" -gt 0 ]; then continue; fi
+            echo "Starting CI on #$pr $branch ($head)"
+            # Fails on a branch cut before ci.yml had its workflow_dispatch trigger.
+            # Its next push after a merge from main fixes that; until then it merges
+            # on the approver's own test run, as before.
+            gh workflow run ci.yml --repo "$REPO" --ref "$branch" </dev/null ||
+              echo "::warning::Could not start CI on #$pr ($branch). If it predates this workflow, merge main into it."
+          done < "$RUNNER_TEMP/prs.txt"

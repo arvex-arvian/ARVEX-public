@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ARVEX">
+<link rel="manifest" href="manifest.json">
+<title>ARVEX iPhone spike</title>
+<style>
+  body { font: 18px -apple-system, sans-serif; background: #000; color: #cfe; margin: 1rem; }
+  button { display: block; width: 100%; margin: .6rem 0; padding: 1rem; font-size: 1rem; }
+  pre { white-space: pre-wrap; color: #8fd; }
+</style>
+</head>
+<body>
+<h1>ARVEX iPhone spike</h1>
+<p>Nothing here is uploaded or saved. Recordings stay in this page's memory.</p>
+<button id="record">Record 5 s, then play back</button>
+<button id="sample">Play a sample beep</button>
+<button id="reply">Fetch /api/ping, then beep without a tap (autoplay)</button>
+<button id="push">Ask for Web Push permission</button>
+<button id="passkey">Register a passkey (Face ID)</button>
+<button id="signin">Sign in with the passkey</button>
+<pre id="log" aria-live="polite"></pre>
+<script>
+const logEl = document.getElementById("log");
+const log = (text) => { logEl.textContent += text + "\n"; };
+const fail = (what) => (err) => log(what + " failed: " + (err && err.name ? err.name + " " : "") + ((err && err.message) || err));
+
+function beep() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  osc.frequency.value = 660;
+  osc.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.4);
+  return ctx.state;
+}
+
+document.getElementById("record").onclick = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const rec = new MediaRecorder(stream);
+    const chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType }));
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      audio.play().then(() => log("playing back (" + rec.mimeType + ")"), fail("playback"));
+    };
+    rec.start();
+    log("recording 5 s...");
+    setTimeout(() => rec.stop(), 5000);
+  } catch (err) { fail("recording")(err); }
+};
+
+document.getElementById("sample").onclick = () => log("beep, audio context: " + beep());
+
+document.getElementById("reply").onclick = async () => {
+  try {
+    const reply = await (await fetch("/api/ping")).json();
+    log("reply: " + JSON.stringify(reply) + ", audio context: " + beep() + " (a beep after the fetch means autoplay works)");
+  } catch (err) { fail("ping")(err); }
+};
+
+document.getElementById("push").onclick = async () => {
+  try {
+    log("standalone (home-screen) mode: " + (navigator.standalone === true));
+    if (!("Notification" in window) || !("PushManager" in window)) { log("Web Push is not available here"); return; }
+    const reg = await navigator.serviceWorker.register("sw.js");
+    log("permission: " + await Notification.requestPermission() + " (service worker " + (reg.active ? "active" : "installing") + ")");
+  } catch (err) { fail("push")(err); }
+};
+
+const bytes = (n) => crypto.getRandomValues(new Uint8Array(n));
+const KEY = "spikeCredentialId";
+
+document.getElementById("passkey").onclick = async () => {
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: bytes(32),
+      rp: { name: "ARVEX spike", id: location.hostname },
+      user: { id: bytes(16), name: "spike-user", displayName: "Spike user" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
+    } });
+    localStorage.setItem(KEY, btoa(String.fromCharCode(...new Uint8Array(cred.rawId))));
+    log("passkey created. Nothing was sent anywhere.");
+  } catch (err) { fail("passkey")(err); }
+};
+
+document.getElementById("signin").onclick = async () => {
+  try {
+    const id = localStorage.getItem(KEY);
+    const allow = id ? [{ type: "public-key", id: Uint8Array.from(atob(id), (c) => c.charCodeAt(0)) }] : [];
+    await navigator.credentials.get({ publicKey: {
+      challenge: bytes(32), rpId: location.hostname, allowCredentials: allow, userVerification: "required",
+    } });
+    log("signed in with Face ID (not verified on a server: spike only)");
+  } catch (err) { fail("sign-in")(err); }
+};
+</script>
+</body>
+</html>

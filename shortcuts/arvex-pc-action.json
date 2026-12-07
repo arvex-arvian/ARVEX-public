@@ -1,0 +1,30 @@
+{
+  "about": "The Run ARVEX PC action Shortcut (#16): pick a saved phrase and ARVEX does it, as if you had said it. It only speaks the reply and never acts on the phone (no texts, calls or alarms from this one). tests/test_shortcut_more.py checks it against /api/ask and docs/VOICE_COMMANDS.md. Placeholders only: never put a token or a PC address in this file.",
+  "name": "Run ARVEX PC action",
+  "share_link": "TODO(Dilshan): the iCloud link of a copy made from this recipe with both Import Questions set up",
+  "import_questions": [
+    {"variable": "address", "asks": "Your ARVEX address, the https://...ts.net one from tailscale serve (no / at the end)"},
+    {"variable": "token", "asks": "Your phone token from the Pair ARVEX Shortcut"}
+  ],
+  "menu": ["change your face", "open Spotify", "good morning", "pin the clock"],
+  "request": {
+    "method": "POST",
+    "path": "/api/ask",
+    "url": "{address}/api/ask",
+    "headers": {"Authorization": "Bearer {token}"},
+    "body": "JSON",
+    "fields": {"text": "Chosen Item, or the Shortcut Input when another Shortcut or an automation passes one"},
+    "timeout_seconds": 30
+  },
+  "response_keys": ["reply"],
+  "ignores": ["actions"],
+  "no_reply": "ARVEX didn't answer. Check that Tailscale is on and this phone is paired.",
+  "steps": [
+    {"action": "Text", "how": "Holds the address Import Question. Then Set Variable address."},
+    {"action": "Text", "how": "Holds the token Import Question. Then Set Variable token."},
+    {"action": "If", "how": "Shortcut Input has any value: Set Variable choice to it. Otherwise: Choose from Menu with the menu phrases above (edit them to your own) and Set Variable choice to the Chosen Item."},
+    {"action": "Get Contents of URL", "how": "The request above: POST to the url, the Authorization header, a JSON body with one Text field text = choice."},
+    {"action": "Get Dictionary Value", "how": "reply in Contents of URL."},
+    {"action": "If", "how": "Dictionary Value has any value: Speak Text with it. Otherwise: Speak Text with no_reply. Nothing else: actions are never read."}
+  ]
+}

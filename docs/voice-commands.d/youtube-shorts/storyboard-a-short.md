@@ -1,0 +1,1 @@
+| "storyboard a Short", "storyboard a Byte Short" (no topic) | One line on this week's best Short ("Byte's best this week was ..., and people watched 82 percent of it on average"), from `data/youtube/insights.json` only, then how to give a topic. The line is skipped if the file is missing, older than 7 days, or belongs to another channel. No network call, no Claude call |

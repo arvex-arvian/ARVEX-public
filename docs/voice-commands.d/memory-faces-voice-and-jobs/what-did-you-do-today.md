@@ -1,0 +1,1 @@
+| "what did you do today?", "what have you done?" | Reads `data/actions.jsonl` (the private, masked log of every tool call) and gives a count and up to five main actions, or "Nothing yet today." No network call |

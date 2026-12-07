@@ -1,0 +1,1 @@
+| "delete the whole log", "wipe the daily log" | Says how many entries there are and deletes them all only after you say "yes, do it". It also deletes the training set in `data\training` (rebuild with `python -m arvex.training_set`). "Forget everything" is for memories and does not touch the log |

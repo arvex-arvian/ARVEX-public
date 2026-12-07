@@ -1,0 +1,1 @@
+| "add milk and eggs to my shopping list", "what's on my to-do list?", "tick off milk" | Shopping and to-do lists, kept on your PC. A list you ask for also appears as a card beside the face (the item you just added or ticked glows) and hides after about 12 seconds |

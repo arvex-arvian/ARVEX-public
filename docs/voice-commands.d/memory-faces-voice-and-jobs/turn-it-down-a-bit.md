@@ -1,0 +1,1 @@
+| "turn it down a bit", "volume to 30", "turn it up", "mute", "unmute" | Changes the PC's volume (10 points a step, 0 to 100) and says the new level: "Down to thirty percent." Goes through Claude, so any wording works |

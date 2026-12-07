@@ -1,0 +1,1 @@
+| "go with option B", "pick option C"; "pick B", "B please" while the newest Short has no pick | Asks "Use option B for password managers?"; a yes makes B's hook and title the Short's, and says so. An earlier approval no longer counts, so "review the Short" again. In your voice when voice lock is on. A tap on the phone's preview page does the same |

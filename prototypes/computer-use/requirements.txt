@@ -1,0 +1,6 @@
+# Spike-only deps. Not part of pyproject.toml; pytest never imports them.
+anthropic
+mss
+pillow
+pyautogui
+pynput

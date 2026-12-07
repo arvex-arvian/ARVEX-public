@@ -1,0 +1,1 @@
+| "turn off desktop notifications" / "turn them back on" (also "switch off Windows pop-ups", "turn on desktop notifications") | Stops or restores the Windows pop-up for alerts while ARVEX runs. Alerts are still spoken or shown on the face |

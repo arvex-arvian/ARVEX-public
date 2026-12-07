@@ -1,0 +1,428 @@
+# Conflict fixer: when an office PR gets a merge conflict with main, main is merged
+# into its branch (a merge commit: no rebase, no force push). First plainly, with no
+# Claude run: .gitattributes lets git keep both sides of the files every feature
+# appends to (.env.example, docs/CONFIGURATION.md, docs/VOICE_COMMANDS.md), so many conflicts end here once
+# the checks pass. Only a real conflict goes to a developer, who resolves it, runs
+# the checks and pushes. If the PR was approved before, the approval carries over
+# when the PR's own change is the same, otherwise the approver looks again.
+# Approved PRs go first, since they are the ones about to merge. One try per PR head
+# and main commit, so a PR gets a new try each time main moves, at most six a day.
+# Nothing waits for Dilshan: the health check flags a PR that is still stuck. See #143.
+name: Office conflicts
+
+on:
+  schedule:
+    - cron: "25,55 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: office-conflicts
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+  GH_TOKEN: ${{ github.token }}
+  OFFICE_MODEL: ${{ vars.OFFICE_MODEL }}
+  OFFICE_STRONG_MODEL: ${{ vars.OFFICE_STRONG_MODEL }}
+  OFFICE_LIGHT_MODEL: ${{ vars.OFFICE_LIGHT_MODEL }}
+  OFFICE_EFFORT: ${{ vars.OFFICE_EFFORT }}
+
+jobs:
+  find:
+    if: github.event_name != 'workflow_dispatch' || github.actor == (vars.OFFICE_OWNER || github.repository_owner) || (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, issues: read, pull-requests: read, actions: read }
+    outputs:
+      main: ${{ steps.find.outputs.main }}
+      prs: ${{ steps.find.outputs.prs }}
+      parallel: ${{ steps.find.outputs.parallel || '2' }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts }
+      - id: find
+        env:
+          OFFICE_QUIET_HOURS: ${{ vars.OFFICE_QUIET_HOURS || 'Mon-Fri 09:00-17:00 Australia/Melbourne' }}
+          OFFICE_BUDGET_5H_USD: "0"
+          # Full Max week (Dilshan, 28 Oct): no dollar stop; the real plan limit and the breaker stop work, and the usage watch (#994) warns at 70% and 90%.
+          OFFICE_BUDGET_WEEK_USD: "0"
+          OFFICE_BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP }}
+          AUTOPILOT: ${{ startsWith(vars.OFFICE_AUTOPILOT, 'true') }}
+        run: |
+          set -o pipefail  # the default shell is bash -e without it
+          echo "prs=[]" >> "$GITHUB_OUTPUT"
+          echo "parallel=2" >> "$GITHUB_OUTPUT"
+          if [ "$AUTOPILOT" != "true" ]; then echo "Autopilot is off."; exit 0; fi
+          # Same pauses as the office: quiet hours and the spend budget.
+          quiet=$(python scripts/office_manager.py --quiet-check)
+          if [ -n "$quiet" ]; then echo "$quiet"; exit 0; fi
+          budget=$(python scripts/office_manager.py --budget-check)
+          if [ -n "$budget" ]; then echo "$budget"; exit 0; fi
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/${{ github.event.repository.default_branch }}" -q .sha) ||
+            { echo "::warning::Could not read main's head, so no conflict fixes this run."; exit 0; }
+          # No fixed number of conflict fixers (Dilshan, 27 Oct): every conflicted PR gets a try now.
+          size=50
+          echo "parallel=$size" >> "$GITHUB_OUTPUT"
+          picked="[]"
+          # Same-repo office and release branches with the merge-conflict label (a conflicted release PR
+          # blocked every later release on 27 Oct, #991), approved ones first (they are about to
+          # merge, so fixing them first stops the pile churning), then oldest first, at most $size a run.
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --label merge-conflict --limit 50 \
+            --json number,headRefName,headRefOid,headRepositoryOwner,labels,isDraft \
+            -q '.[] | select(.isDraft | not) | select(.headRepositoryOwner.login == "'"$GITHUB_REPOSITORY_OWNER"'")
+                    | select(.headRefName | startswith("office/") or startswith("release/"))
+                    | "\([.labels[].name] | index("ready-to-merge") != null) \(.number) \(.headRefOid)"' |
+            sort -k1,1r -k2,2n > "$RUNNER_TEMP/prs.txt"
+          while read -r approved pr head; do
+            # Each try starts with a marker comment that names the head and the main commit it
+            # started from. A PR whose head and main are both unchanged since a try gets no other
+            # (the same merge would fail the same way); once main moves it gets a fresh one, since
+            # the conflict may have changed or gone. Older markers name no main commit, so they
+            # never block a try, but they still count toward the six a day.
+            # The same-try check looks at every comment; the daily count at the last 24 hours.
+            # A failed API call skips the PR (with pipefail the whole pipeline fails).
+            if counts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments?per_page=100" </dev/null |
+              jq -rs --arg h "$head" --arg m "$main_sha" --arg since "$since" 'add // [] | [.[] | select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))) | select(.body | startswith("### conflict-fixer"))
+                       | select(.body | contains("merging main into it now"))]
+                  | "\([.[] | select(.created_at >= $since)] | length) \([.[] | select((.body | contains($h)) and (.body | contains("main " + $m)))] | length)"'); then
+              read -r tries same <<<"$counts"
+            else tries=6 same=1; fi
+            # A conflict fix runs on the light model unless a try in the last day failed to push
+            # a merge; then it runs on the normal model, so a hard conflict gets the stronger one.
+            if failed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments?per_page=100" </dev/null |
+              jq -rs --arg since "$since" 'add // [] | [.[] | select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))) | select(.created_at >= $since)
+                       | select(.body | contains("No merge with main was pushed this time"))] | length'); then :; else failed=1; fi
+            if [ "${failed:-1}" -eq 0 ]; then light=true; else light=false; fi
+            if [ "${same:-1}" -gt 0 ]; then echo "#$pr: already tried on this head and main; the next try comes when main moves."; continue; fi
+            if [ "${tries:-6}" -ge 6 ]; then echo "::warning::#$pr: six tries today; the health check flags it for the on-call manager."; continue; fi
+            picked=$(jq -c --argjson n "$pr" --argjson a "$approved" --arg h "$head" --arg l "$light" '. + [{number: $n, approved: $a, head: $h, light: $l}]' <<<"$picked")
+            [ "$(jq length <<<"$picked")" -ge "$size" ] && break
+          done < "$RUNNER_TEMP/prs.txt"
+          echo "Picked: $picked"
+          echo "main=$main_sha" >> "$GITHUB_OUTPUT"
+          echo "prs=$picked" >> "$GITHUB_OUTPUT"
+
+  resolve:
+    needs: find
+    if: needs.find.outputs.prs != '[]' && needs.find.outputs.prs != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    permissions: { contents: write, pull-requests: write, issues: write }
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.find.outputs.parallel) }}
+      matrix:
+        pr: ${{ fromJSON(needs.find.outputs.prs) }}
+    env:
+      PR: ${{ matrix.pr.number }}
+      MAIN: ${{ github.event.repository.default_branch }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - id: branch
+        run: echo "name=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName -q .headRefName)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ steps.branch.outputs.name }}", fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents" }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: hashFiles('requirements*.txt', 'pyproject.toml') != ''
+        with: { python-version: "3.12" }
+      - name: Install dependencies
+        if: hashFiles('requirements*.txt', 'pyproject.toml') != ''
+        run: |
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt
+          elif [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install ruff pytest
+      # The marker goes up only once setup worked, so a failed setup doesn't use up a try.
+      - id: before
+        env:
+          MAIN_SHA: ${{ needs.find.outputs.main }}
+        run: |
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "### conflict-fixer
+          This PR conflicts with main, so it is merging main into it now (head $(git rev-parse HEAD), main $MAIN_SHA)."
+      # Most conflicts are two features adding lines at the same spot. A plain merge (with the union
+      # rule in .gitattributes) settles those for free; it is pushed only if the checks pass on it.
+      - id: plain
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet origin "$MAIN"
+          if ! git merge --no-edit "origin/$MAIN" >/dev/null 2>&1; then
+            git merge --abort || true
+            echo "Real conflicts: a developer resolves them."
+            echo "done=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ruff check . && python -m pytest -q; then
+            if git push origin HEAD; then
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "### conflict-fixer
+          Merged main in with a plain merge: only lines both sides added at the same spot, so git kept both. \`ruff check .\` and \`python -m pytest\` pass on the merged commit."
+              echo "done=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "::warning::The plain merge could not be pushed."
+          else
+            echo "The checks fail on the plain merge: a developer looks at it."
+          fi
+          git reset --hard "${{ steps.before.outputs.head }}"
+          echo "done=false" >> "$GITHUB_OUTPUT"
+      - uses: ./.office/.github/actions/role
+        if: steps.plain.outputs.done != 'true'
+        with:
+          role: backend-developer
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          # No rebase, reset or force push: only what a merge needs.
+          allowed_tools: "Read,Grep,Glob,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git fetch:*),Bash(git merge:*),Bash(git checkout --ours:*),Bash(git checkout --theirs:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin HEAD),Bash(python -m pytest:*),Bash(ruff:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+          max_turns: "50"
+          # Light model unless a recent try failed (see the find job). The full review checks it.
+          light: ${{ matrix.pr.light || 'false' }}
+          task: |
+            Pull request #${{ matrix.pr.number }} (branch ${{ steps.branch.outputs.name }}) has a merge conflict with
+            ${{ github.event.repository.default_branch }}. Read the PR first (gh pr view ${{ matrix.pr.number }}) so you know what it is for.
+            1. git merge origin/${{ github.event.repository.default_branch }}. Never rebase, amend or force push.
+            2. Resolve every conflict so both sides keep working: the PR's change and what main added since.
+               Do not drop main's code or the PR's feature to make the conflict go away.
+            3. Before you commit, run the checks from CLAUDE.md and fix what fails until they pass. Everything goes
+               into the one merge commit: no other commits, and no changes beyond what the merge needs.
+            4. Commit the merge and run: git push origin HEAD
+            5. Post one PR comment starting with "### conflict-fixer" that lists each conflicted file and how you
+               resolved it.
+            If a conflict needs a product decision you can't make from the PR and main, don't push. Say so in that
+            comment.
+      # Trust the repository, not the model: a merge landed if the branch moved by a merge commit.
+      - id: pushed
+        # Also after a failed developer step: it may have pushed before failing.
+        if: always() && steps.before.outcome == 'success'
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+          BEFORE: ${{ steps.before.outputs.head }}
+        run: |
+          git fetch --quiet origin "$BRANCH" "$MAIN"
+          head=$(git rev-parse "origin/$BRANCH")
+          # An old approval covers an older commit: whatever was pushed, the label
+          # goes until the approver looks again.
+          if [ "$head" != "$BEFORE" ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label ready-to-merge >/dev/null 2>&1 || true
+          fi
+          merges=$(git rev-list --first-parent --merges "$BEFORE..$head" | wc -l)
+          if [ "$head" != "$BEFORE" ] && [ "$merges" -gt 0 ]; then
+            echo "Merged main into $BRANCH: $head"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No merge with main was pushed."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Say when no merge landed
+        if: always() && steps.before.outcome == 'success' && steps.pushed.outputs.pushed != 'true'
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "### conflict-fixer
+          No merge with main was pushed this time, so the conflict is still there. The next try comes when main moves or the branch gets a new push; the health check flags a PR that stays stuck. (A merge that brings in workflow changes from main can't be pushed with the office's token.)"
+
+  # Pushes made with the office's token start no CI, so start it on each merged head here, in a
+  # job of its own: the Claude roles never hold a token that can start workflows.
+  # start-ci, approver and follow-up skip on an empty list the way resolve does: on Gitea a matrix built from "[]"
+  # fails its job ("job not started") instead of skipping it, and a skipped resolve did not skip them (#1254).
+  start-ci:
+    needs: [find, resolve]
+    if: ${{ !cancelled() && needs.find.outputs.prs != '[]' && needs.find.outputs.prs != '' && needs.resolve.result != 'skipped' }}
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, pull-requests: read, actions: write, checks: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.find.outputs.prs) }}
+    env:
+      PR: ${{ matrix.pr.number }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: .github/actions }
+      - id: pr
+        run: gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,headRefOid -q '"branch=\(.headRefName)\nhead=\(.headRefOid)"' >> "$GITHUB_OUTPUT"
+      - if: steps.pr.outputs.head != matrix.pr.head && hashFiles('.office/.github/actions/start-ci/action.yml') != ''
+        uses: ./.office/.github/actions/start-ci
+        with:
+          branch: ${{ steps.pr.outputs.branch }}
+          sha: ${{ steps.pr.outputs.head }}
+
+  # A fresh runner, so nothing the developer or the PR's code changed in the
+  # resolve job's workspace (role files, git hooks) can touch the approver.
+  approver:
+    needs: [find, resolve, start-ci]
+    if: ${{ !cancelled() && needs.find.outputs.prs != '[]' && needs.find.outputs.prs != '' && needs.resolve.result != 'skipped' }}
+    # The fast lane (#1328): OFFICE_FAST_RUNNER names its runner label; unset, this is ubuntu-latest as before.
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 80
+    permissions: { actions: read, contents: read, pull-requests: write, issues: write, checks: read }
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.find.outputs.parallel) }}
+      matrix:
+        pr: ${{ fromJSON(needs.find.outputs.prs) }}
+    env:
+      PR: ${{ matrix.pr.number }}
+      BEFORE: ${{ matrix.pr.head }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - id: branch
+        run: echo "name=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName -q .headRefName)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ steps.branch.outputs.name }}", fetch-depth: 0 }
+      # Only when a merge landed on top of the head this run started from, the PR
+      # was approved then, and nobody has asked for changes since. The approver
+      # itself checks that the PR is mergeable.
+      - id: ready
+        run: |
+          head=$(git rev-parse HEAD)
+          merges=$(git rev-list --first-parent --merges "$BEFORE..$head" 2>/dev/null | wc -l)
+          # The resolve job takes ready-to-merge off a moved head; make sure, since that call can fail.
+          if [ "$head" != "$BEFORE" ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label ready-to-merge >/dev/null 2>&1 ||
+              { echo "::error::Could not remove ready-to-merge from #$PR, whose head moved."; exit 1; }
+          fi
+          labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels -q '[.labels[].name] | join(",")')
+          go=false
+          if [ "${{ matrix.pr.approved }}" = true ] && [ "$head" != "$BEFORE" ] &&
+             git merge-base --is-ancestor "$BEFORE" "$head" && [ "$merges" -gt 0 ] &&
+             [[ ",$labels," != *",changes-requested,"* ]] && [[ ",$labels," != *",ready-to-merge,"* ]]; then
+            go=true
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "Approver needed: $go"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.go == 'true'
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: ".github/actions\n.claude/agents\nscripts" }
+      # Read CI's result (the start-ci job made sure it runs) instead of running the checks again (#503).
+      # Skipped on the PR that adds this action, before it is on main; the approver then reads CI itself.
+      - id: ci
+        if: steps.ready.outputs.go == 'true' && hashFiles('.office/.github/actions/ci-result/action.yml') != ''
+        uses: ./.office/.github/actions/ci-result
+        with:
+          sha: ${{ steps.ready.outputs.head }}
+          # Gitea has one runner slot (#123): waiting here would hold the slot CI needs, so read CI once.
+          wait_seconds: ${{ github.server_url != 'https://github.com' && '0' || '900' }}
+      # On our own Gitea, while CI hasn't finished the approver could only block, so it doesn't run now
+      # (Dilshan's usage rules). The PR has no verdict on this commit, so the health check sends it to the desk.
+      - id: wait
+        if: steps.ready.outputs.go == 'true' && github.server_url != 'https://github.com' && (steps.ci.outputs.state == 'pending' || steps.ci.outputs.state == 'missing')
+        env:
+          CI_SUMMARY: ${{ steps.ci.outputs.summary }}
+        run: |
+          echo "::notice::$CI_SUMMARY No approver run until it has finished."
+          echo "yes=true" >> "$GITHUB_OUTPUT"
+      # Only main was merged in since the last APPROVE and the PR's own change is identical: keep the
+      # approval for this commit without a Claude run (#501). CI must be green on it, since the gate
+      # doesn't check CI. Anything else (a real conflict resolution, any other commit) gets a review.
+      - id: carry
+        if: steps.ready.outputs.go == 'true' && steps.ci.outputs.state == 'green'
+        env:
+          HEAD_SHA: ${{ steps.ready.outputs.head }}
+          BASE: origin/${{ github.event.repository.default_branch }}
+          CI_SUMMARY: ${{ steps.ci.outputs.summary }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate > "$RUNNER_TEMP/comments.json" ||
+            echo "[]" > "$RUNNER_TEMP/comments.json"
+          result=$(python3 -I .office/scripts/approver_shortcut.py --head "$HEAD_SHA" --comments "$RUNNER_TEMP/comments.json" \
+            --carry-base "$BASE" --comment-file "$RUNNER_TEMP/carried.md" --ci "$CI_SUMMARY") ||
+            result='{"found": false, "reason": "could not check for an approval to carry forward"}'
+          echo "$(jq -r .reason <<<"$result")"
+          if [ "$(jq -r .found <<<"$result")" != true ]; then echo "found=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/carried.md"
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label ready-to-merge --remove-label changes-requested
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      # The same pick as the review desk: strong only for opus tickets, risky paths and a security Must fix.
+      - id: model
+        if: steps.ready.outputs.go == 'true' && steps.carry.outputs.found != 'true' && steps.wait.outputs.yes != 'true'
+        uses: ./.office/.github/actions/approver-model
+        with:
+          number: ${{ matrix.pr.number }}
+      - id: verdict
+        if: steps.ready.outputs.go == 'true' && steps.carry.outputs.found != 'true' && steps.wait.outputs.yes != 'true'
+        uses: ./.office/.github/actions/role
+        env:
+          # The role action picks the approver's model from OFFICE_STRONG_MODEL, so this sets it.
+          OFFICE_STRONG_MODEL: ${{ steps.model.outputs.model }}
+        with:
+          role: approver
+          oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          api_key: ${{ vars.OFFICE_API_FALLBACK == 'on' && secrets.ANTHROPIC_API_KEY || '' }}
+          api_daily_usd: ${{ vars.OFFICE_API_DAILY_USD || '0' }}
+          api_run_usd: ${{ vars.OFFICE_API_RUN_USD || '0' }}
+          github_token: ${{ github.token }}
+          allowed_tools: "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh issue view:*)"
+          json_schema: '{"type":"object","properties":{"approve":{"type":"boolean"}},"required":["approve"]}'
+          max_turns: "25"
+          task: |
+            Pull request #${{ matrix.pr.number }} was approved before, then got a merge conflict. A developer merged
+            ${{ github.event.repository.default_branch }} into it; read their "### conflict-fixer" comment. Your earlier
+            approval covers an older commit (${{ matrix.pr.head }}), so look again, focused on what came after it:
+            - git log --first-parent ${{ matrix.pr.head }}..HEAD should be a single merge commit.
+            - For each merge commit in it, git show --remerge-diff <sha> shows how the conflicts were resolved.
+            - git diff origin/${{ github.event.repository.default_branch }}...HEAD is the PR's whole change now.
+            Only the conflict resolution is new to review. Request changes if anything beyond resolving the conflict
+            changed, above all in .github/, .claude/, scripts/, arvex/ tools, or how secrets and config are loaded:
+            that code needs the full review desk, not just you.
+            Check that nothing from main or from the PR was dropped, and check gh pr view ${{ matrix.pr.number }} --json mergeable (wait and ask again while it says UNKNOWN).
+            ${{ steps.ci.outputs.summary || format('Read CI''s result with gh pr checks {0}.', matrix.pr.number) }} Don't run the checks yourself: anything but a pass blocks an APPROVE.
+            You are reviewing commit ${{ steps.ready.outputs.head }}. Put the line
+            "Reviewed: ${{ steps.ready.outputs.head }}" right under your heading.
+            Post one PR comment with your checklist and the VERDICT line. Set approve to match the verdict.
+      - name: Label the verdict
+        if: steps.ready.outputs.go == 'true' && steps.carry.outputs.found != 'true' && steps.wait.outputs.yes != 'true'
+        env:
+          APPROVE: ${{ fromJSON(steps.verdict.outputs.result || '{}').approve }}
+        run: |
+          if [ "$APPROVE" = "true" ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label ready-to-merge --remove-label changes-requested
+          else
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label changes-requested --remove-label ready-to-merge
+          fi
+
+  # Pushes and labels made with the workflow token start no other workflows, so
+  # start the ones that must follow: tests, the conflict label, the gate.
+  follow-up:
+    needs: [find, resolve, approver]
+    if: ${{ !cancelled() && needs.find.outputs.prs != '[]' && needs.find.outputs.prs != '' && needs.resolve.result != 'skipped' }}
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, actions: write }
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - run: |
+          for wf in office-ci.yml conflict-check.yml approval-gate.yml; do
+            gh workflow run "$wf" --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not start $wf"
+          done

@@ -1,0 +1,1 @@
+| "what's waiting for my OK?" / "anything waiting for my okay?" | What the autopilot wants to send, publish or upload: "Two things are waiting for your OK. First, send 2 buyer reply drafts. Say yes, send it, not now, or drop it." Nothing goes out without your yes |

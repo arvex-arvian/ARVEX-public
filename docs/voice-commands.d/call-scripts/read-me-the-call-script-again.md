@@ -1,0 +1,1 @@
+| "read me the call script (again)", "read the call script", "repeat the call script", "what's in the call script", "go over the call script again" | Reads the whole current script and says whether that version is approved. It never approves anything |

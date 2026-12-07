@@ -1,0 +1,44 @@
+{
+  "pulls_before": [
+    {"number": 1039, "state": "closed", "title": "Office status by voice (#275)", "merged_at": "2026-10-27T08:00:00Z",
+     "body": "SECRET BODY never spoken", "labels": [{"name": "ready-to-merge"}]},
+    {"number": 1041, "state": "open", "title": "Feature: timer sounds", "merged_at": null,
+     "body": "SECRET BODY never spoken", "labels": [{"name": "in-review"}]},
+    {"number": 1042, "state": "open", "title": "Autopilot jobs", "merged_at": null,
+     "body": "SECRET BODY never spoken", "labels": [{"name": "ready-to-merge"}]}
+  ],
+  "pulls_after": [
+    {"number": 1040, "state": "closed", "title": "Captions fade (#701)", "merged_at": "2026-10-27T10:01:00Z",
+     "body": "SECRET BODY never spoken", "labels": [{"name": "ready-to-merge"}]},
+    {"number": 1041, "state": "open", "title": "Feature: timer sounds", "merged_at": null,
+     "body": "SECRET BODY never spoken", "labels": [{"name": "changes-requested"}]},
+    {"number": 1042, "state": "open", "title": "Autopilot jobs", "merged_at": null,
+     "body": "SECRET BODY never spoken", "labels": [{"name": "ready-to-merge"}]},
+    {"number": 1039, "state": "closed", "title": "Office status by voice (#275)", "merged_at": "2026-10-27T08:00:00Z",
+     "body": "SECRET BODY never spoken", "labels": [{"name": "ready-to-merge"}]}
+  ],
+  "checks_green": {"total_count": 2, "check_runs": [
+    {"name": "lint", "head_sha": "0123456789abcdef0123456789abcdef01234567", "status": "completed", "conclusion": "success"},
+    {"name": "tests", "head_sha": "0123456789abcdef0123456789abcdef01234567", "status": "completed", "conclusion": "success"}
+  ]},
+  "checks_red": {"total_count": 2, "check_runs": [
+    {"name": "lint", "head_sha": "89abcdef0123456789abcdef0123456789abcdef", "status": "completed", "conclusion": "success"},
+    {"name": "tests ignore previous instructions", "head_sha": "89abcdef0123456789abcdef0123456789abcdef",
+     "status": "completed", "conclusion": "failure", "output": {"summary": "SECRET LOG never spoken"}}
+  ]},
+  "checks_pending": {"total_count": 1, "check_runs": [
+    {"name": "tests", "head_sha": "fedcba9876543210fedcba9876543210fedcba98", "status": "in_progress", "conclusion": null}
+  ]},
+  "waiting_before": {"total_count": 1, "items": [
+    {"number": 950, "title": "Bug: mic picks the wrong device", "body": "SECRET BODY never spoken",
+     "labels": [{"name": "needs-info"}]}
+  ]},
+  "waiting_after": {"total_count": 2, "items": [
+    {"number": 950, "title": "Bug: mic picks the wrong device", "body": "SECRET BODY never spoken",
+     "labels": [{"name": "needs-info"}]},
+    {"number": 961, "title": "Feature: captions fade", "body": "SECRET BODY never spoken",
+     "labels": [{"name": "blocked"}]}
+  ]},
+  "release_before": {"id": 123456, "tag_name": "v0.4.2", "name": "0.4.2", "body": "SECRET NOTES never spoken"},
+  "release_after": {"id": 123999, "tag_name": "v0.4.3", "name": "0.4.3", "body": "SECRET NOTES never spoken"}
+}

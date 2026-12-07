@@ -1,0 +1,1 @@
+| "report a problem", "something went wrong, report it" | ARVEX saves the last 2 minutes of phone events and its own log into `data\reports\<time>\` on the PC and says "Saved. I'll look at it." Nothing is uploaded and no ticket is filed ("report a bug" files a ticket). Only your voice can ask. The newest 20 reports are kept; delete `data\reports` to clear them. |

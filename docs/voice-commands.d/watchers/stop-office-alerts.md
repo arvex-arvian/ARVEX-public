@@ -1,0 +1,1 @@
+| "stop office alerts" / "turn off office alerts" | Office alerts off. The setting is kept after a restart. It also silences the office PC's stall pushes (why nothing merges, queue low, nothing merged). The separate office alarm script still pushes "Gitea down" and "DILSHAN down" to the phone |

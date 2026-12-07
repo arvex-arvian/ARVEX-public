@@ -1,0 +1,1 @@
+| "check with me more often", "check with me less often", "stop checking what I said", "start checking again" | Tunes the "Did you mean...?" check, which asks before acting when ARVEX isn't sure what it heard. Answer "yes", "no", or "No, I said ...". Remembered after a restart |

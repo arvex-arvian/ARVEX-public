@@ -1,0 +1,155 @@
+/* The TV layout (#83, web/layout.js): the face read from the sofa, about 3 m from a 65" screen. One block of tokens
+   replaces the desk sizes (in style.css and each card's file); the desk look is untouched. Sizes are in vh and vmin,
+   so 1080p and 4K come out alike: the px in the comments are at 1080p. Spoken text is never under 1/30 of the
+   screen height. A state halo round the head makes the four states clear from across the room without reading. */
+@property --state-accent { syntax: "<color>"; inherits: true; initial-value: #46c8ff; }
+
+:root {
+  /* the state halo: only in tv. --halo-y is the middle of the head (TOKENS.centerY in web/face.js) */
+  --halo-y: 37.6vh;
+  --halo-r: 36vh;
+  --halo-w: 6vh;
+  --halo-idle-low: 0.08;
+  --halo-idle-high: 0.12;
+  --halo-breath: 6s;
+  --halo-listen: 0.35;
+  --halo-listen-mic: 0.05;      /* added at full mic level */
+  --halo-listen-scale: 0.94;    /* the ring pulls in, toward Dilshan */
+  --halo-think: 0.12;           /* the ring under the sweeping arc */
+  --halo-scan: 0.85;
+  --halo-scan-arc: 40deg;
+  --halo-scan-turn: 1.2s;
+  --halo-speak: 0.15;
+  --halo-speak-gain: 0.45;      /* added at full voice */
+  --halo-speak-scale: 0.06;     /* grown at full voice */
+  --halo-step-low: 0.25;        /* reduced motion: thinking steps between these, no sweep */
+  --halo-step-high: 0.4;
+  --halo-step: 1.6s;
+  --halo-fade: 300ms;
+}
+
+body[data-layout="tv"] {
+  --hud-pad: 5vh 6vw;           /* 5% overscan safe area; desk clamp(16px, 3vw, 40px) */
+  --line-arvex: 4.4vh;          /* 48 px, 95 px at 4K (desk at most 22) */
+  --line-user: 3.5vh;           /* 38 px: just over 1/30 of the screen height (desk at most 16) */
+  --line-measure: 20em;         /* about 40 characters a line */
+  --status-size: 2.8vh;         /* 30 px (desk 13) */
+  --status-track: 0.3em;
+  --clock-size: 3vh;            /* 32 px (desk 16) */
+  --meta-size: 2.4vh;           /* 26 px: Online, Offline (desk 12) */
+  --toast-size: 3.4vh;          /* 37 px: errors (desk 14) */
+  --toast-width: 60vw;          /* centred, clear of the clock and Offline pill on the right */
+  --caption-go: 11vh;           /* 119 px: "Go ahead" (desk 60) */
+  --timer-size: 20vmin;         /* 216 px (desk 108); three fit above the bottom text */
+  --timer-top: 12vh;
+  --timer-gap: 2vh;
+  --timer-label: 2.4vh;         /* 26 px (desk 13) */
+  --timer-label-width: 20vmin;
+  --timer-chip: 3.4vh;          /* 37 px (desk 16) */
+  --card-width: 40vw;           /* may cover the right shoulder while it shows */
+  --card-pad: 3vh 3vw 2.6vh;
+  --card-title: 6vh;            /* 65 px (desk 35) */
+  --card-row: 4.8vh;            /* 52 px (desk 27) */
+  --card-label: 3vh;            /* 32 px (desk 14) */
+  --card-more: 3.4vh;           /* 37 px (desk 18) */
+  --confirm-width: 44vw;
+  --confirm-pad: 3vh 3vw 2.6vh;
+  --confirm-size: 7vh;          /* 76 px (desk 38) */
+  --confirm-label: 3vh;         /* 32 px (desk 14) */
+  --confirm-outcome: 4.4vh;     /* 48 px (desk 20) */
+  --confirm-btn: 3.4vh;         /* 37 px (desk 18) */
+  --confirm-secs: 3vh;          /* 32 px (desk 16) */
+  --strip-size: 3.4vh;          /* 37 px (desk 23) */
+  --call-chip-size: 3.4vh;      /* 37 px (desk 18) */
+  --call-note: 3vh;             /* 32 px (desk 16) */
+  --call-hangup-size: 3.4vh;
+  --call-hangup-height: 8vh;
+  --notes-size: 4.4vh;          /* 48 px (desk 36) */
+  --accent-speak: #3a8bff;      /* deep blue, so speaking never looks like listening's ice cyan */
+  /* theme.css's fades, repeated: this rule is more specific and would replace them */
+  transition: --state-accent var(--halo-fade) ease, --bg var(--theme-fade) ease-in-out,
+    --accent var(--theme-fade) ease-in-out, --accent-listen var(--theme-fade) ease-in-out,
+    --accent-think var(--theme-fade) ease-in-out, --accent-speak var(--theme-fade) ease-in-out;
+}
+
+/* No mouse or keyboard on the sofa: no key hints. Errors and Offline still show, at TV size. */
+body[data-layout="tv"] .keys,
+body[data-layout="tv"] .activate-sub { display: none; }
+body[data-layout="tv"] .status { opacity: 0.9 !important; }  /* the state word stays, no auto-hide */
+
+/* The spoken lines grow upwards over the shoulders, on a soft backing so they read over the bright core. */
+body[data-layout="tv"] .subtitles {
+  max-width: 88vw;
+  background: radial-gradient(ellipse, rgba(2, 6, 12, 0.7), transparent 70%);
+}
+body[data-layout="tv"] .line { max-width: min(var(--line-measure), 88vw); margin: 0.2em auto; }
+
+/* Wrap instead of cutting text off with "...". */
+body[data-layout="tv"] .list-text,
+body[data-layout="tv"] .list-title,
+body[data-layout="tv"] .timer-label { white-space: normal; overflow-wrap: anywhere; }
+body[data-layout="tv"] .list-card { max-height: 92vh; }
+body[data-layout="tv"] .confirm-summary { -webkit-line-clamp: 6; }
+
+/* ---- the state halo ---- */
+.state-halo,
+.state-scan {
+  display: none;
+  position: fixed;
+  left: 50%;
+  top: var(--halo-y);
+  width: calc(var(--halo-r) * 2);
+  height: calc(var(--halo-r) * 2);
+  margin: calc(var(--halo-r) * -1) 0 0 calc(var(--halo-r) * -1);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--halo-fade) ease, transform var(--halo-fade) ease;
+}
+body[data-layout="tv"] .state-halo,
+body[data-layout="tv"] .state-scan { display: block; }
+.state-halo {
+  --mic: 0;     /* the mic and voice levels, 0 to 1, written by web/layout.js */
+  --speech: 0;
+  background: radial-gradient(closest-side, transparent calc(100% - var(--halo-w)),
+    var(--state-accent) calc(100% - var(--halo-w) / 2), transparent 100%);
+}
+.state-scan {
+  background: conic-gradient(transparent calc(360deg - var(--halo-scan-arc)), var(--state-accent) 360deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--halo-w)), #000 calc(100% - var(--halo-w) / 2), transparent 100%);
+  mask: radial-gradient(closest-side, transparent calc(100% - var(--halo-w)), #000 calc(100% - var(--halo-w) / 2), transparent 100%);
+}
+
+body[data-state="idle"] .state-halo { animation: halo-breathe var(--halo-breath) ease-in-out infinite; }
+body[data-state="listening"] .state-halo {
+  opacity: calc(var(--halo-listen) + var(--halo-listen-mic) * var(--mic));
+  transform: scale(var(--halo-listen-scale));
+}
+body[data-state="thinking"] .state-halo { opacity: var(--halo-think); }
+body[data-state="thinking"] .state-scan {
+  opacity: var(--halo-scan);
+  animation: halo-scan var(--halo-scan-turn) linear infinite;
+}
+body[data-state="speaking"] .state-halo {
+  opacity: calc(var(--halo-speak) + var(--halo-speak-gain) * var(--speech));
+  transform: scale(calc(1 + var(--halo-speak-scale) * var(--speech)));
+}
+body[data-state="sleeping"] .state-halo { opacity: 0; }
+
+@keyframes halo-breathe {
+  0%, 100% { opacity: var(--halo-idle-low); }
+  50% { opacity: var(--halo-idle-high); }
+}
+@keyframes halo-scan { to { transform: rotate(360deg); } }
+@keyframes halo-step {
+  0% { opacity: var(--halo-step-low); }
+  50%, 100% { opacity: var(--halo-step-high); }
+}
+
+/* Reduced motion: no sweep and no scaling, only opacity. The colours stay, so the states still read. */
+@media (prefers-reduced-motion: reduce) {
+  .state-halo { transform: none !important; }
+  body[data-state="idle"] .state-halo { animation: none; opacity: var(--halo-idle-high); }
+  body[data-state="thinking"] .state-halo { animation: halo-step calc(var(--halo-step) * 2) steps(1, end) infinite; }
+  body[data-state="thinking"] .state-scan { animation: none; opacity: 0; }
+}

@@ -1,0 +1,35 @@
+[project]
+name = "arvex"
+version = "0.0.15"
+description = "ARVEX: a Jarvis-style AI voice assistant"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+
+[project.scripts]
+arvex = "arvex.main:main"
+
+[tool.setuptools]
+packages = ["arvex", "arvex.notes"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+# Kit code Dilshan publishes elsewhere (#1167: the ebook's sample app, the gig cover script, the round-3 kit), not ARVEX code.
+# The Apify Actors under round-2/apify stay linted: CI runs their tests (#1073).
+extend-exclude = ["dilshans-requests/earning/round-2/ebook-docker-k8s", "dilshans-requests/earning/round-2/gigs",
+                  "dilshans-requests/earning/round-3"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# The ebook quotes this code line for line, so it keeps the book's import order and Optional[...].
+"dilshans-requests/earning/round-2/ebook-docker-k8s/code/**" = ["I001", "UP045"]
+# The office PC scripts are copied as they run on the PC (#1486); kept byte for byte so the live copy can be diffed.
+"scripts/office-pc/**" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

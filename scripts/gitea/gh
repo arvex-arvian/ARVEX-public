@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""A stand-in for the GitHub CLI `gh` that answers from a Gitea server's REST API.
+
+The office workflows call `gh` a few hundred times. On Gitea Actions the real `gh` would talk to
+github.com, so a workflow puts this folder first on PATH and the same commands reach Gitea instead.
+It covers only the subcommands and flags the repo uses (see docs/gitea.md, "The gh stand-in").
+
+Settings, from the environment:
+    GITEA_URL (or GITHUB_SERVER_URL)   the server, for example http://127.0.0.1:3000
+    GH_TOKEN (or GITEA_TOKEN)          an access token; never printed
+    GITHUB_REPOSITORY (or --repo)      owner/name
+
+Exit codes follow gh where scripts test them: 0 ok, 1 error or not found, 2 bad usage,
+8 from `pr checks` while checks are still pending.
+
+The code lives in ghlib/, next to this file (#1714); this file loads it and keeps `main`.
+"""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+PARTS = ("base", "helpers", "client", "runfields", "rollup", "fields", "output", "search", "lists", "issue", "pr",
+         "runs", "release", "api_routes", "api", "cli")
+
+
+def _load_parts() -> dict[str, ModuleType]:
+    """The ghlib modules from this file's own folder, never from sys.path, under a name of this module's own. So a
+    copy of gh (use-gh.sh, the tests) runs the modules copied with it, and finds milestone_rules.py next to it."""
+    folder = Path(__file__).resolve().parent / "ghlib"
+    name = f"{__name__}_ghlib"
+    for stale in [m for m in sys.modules if m == name or m.startswith(f"{name}.")]:
+        del sys.modules[stale]
+    spec = importlib.util.spec_from_file_location(name, folder / "__init__.py",
+                                                  submodule_search_locations=[str(folder)])
+    package = importlib.util.module_from_spec(spec)
+    sys.modules[name] = package
+    spec.loader.exec_module(package)
+    return {part: importlib.import_module(f"{name}.{part}") for part in PARTS}
+
+
+_PARTS = _load_parts()
+# Every name gh had before the split (GhError, Gitea, parse_search, MAX_SCAN, _OPENER, shutil, ...) stays gh.<name>;
+# the names below that this file doesn't define come from here.
+for _module in _PARTS.values():
+    globals().update({k: v for k, v in vars(_module).items() if not k.startswith("__")})
+
+COMMANDS = {"issue": cmd_issue, "pr": cmd_pr, "label": cmd_label, "run": cmd_run, "workflow": cmd_workflow,
+            "release": cmd_release, "api": cmd_api}
+
+
+def api_base() -> str:
+    url = (os.environ.get("GITEA_URL") or os.environ.get("GITHUB_SERVER_URL") or "").strip().rstrip("/")
+    if not url:
+        raise GhError("no server: set GITEA_URL (or GITHUB_SERVER_URL)")
+    return url if url.endswith("/api/v1") else f"{url}/api/v1"
+
+
+def main(argv: list[str] | None = None, http: Any = None) -> int:
+    # The lists read MAX_SCAN where they live; setting gh.MAX_SCAN (the tests do) still reaches them.
+    _PARTS["lists"].MAX_SCAN = MAX_SCAN
+    try:
+        args = parser().parse_args(argv)
+    except SystemExit as stop:
+        return int(stop.code or 0)
+    try:
+        if http is None:
+            token = os.environ.get("GH_TOKEN") or os.environ.get("GITEA_TOKEN") or ""
+            if not token:
+                raise GhError("no token: set GH_TOKEN (or GITEA_TOKEN)")
+            http = Http(api_base(), token)
+        # `gh api` names its repository in the path (or as {owner}/{repo}, filled in by cmd_api).
+        gitea = Gitea(http, "" if args.group == "api" else resolve_repo(args))
+        return COMMANDS[args.group](gitea, args)
+    except GhError as err:
+        print(f"gh: {err}", file=sys.stderr)
+        return err.code
+    except subprocess.TimeoutExpired:
+        print("gh: jq took too long", file=sys.stderr)
+        return 1
+    except BrokenPipeError:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

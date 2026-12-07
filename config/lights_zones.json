@@ -1,0 +1,9 @@
+{
+  "example": true,
+  "notes": "Example values only. Copy this file to data/lights_zones.json, put in your own controllers, delete the example line and set ARVEX_LIGHTS_ZONES=data/lights_zones.json. host: the WLED controller's fixed address on the home network. mac (optional): the controller's MAC from WLED's Info page, in any common form (b4:a6:4a:8f:99:54 or B4-A6-4A-8F-99-54); with it ARVEX checks it is talking to that controller and finds it again if the router moves it (saved in data/lights_found.json, this file is never rewritten). segment and leds (first and last LED, both lit): only when one controller drives several zones. See docs/scenes.md.",
+  "zones": {
+    "desk_front": {"host": "192.168.1.60", "mac": "b4:a6:4a:00:00:60", "segment": 0, "leds": [0, 149]},
+    "monitors": {"host": "192.168.1.60", "mac": "b4:a6:4a:00:00:60", "segment": 1, "leds": [150, 299]},
+    "shelf": {"host": "192.168.1.61"}
+  }
+}

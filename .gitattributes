@@ -1,0 +1,24 @@
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+# Built byte for byte from LF fragments by scripts/build_runbook.py (#1635), also on Windows. Union like the
+# built pages below, so two PRs that each add a fragment don't conflict on the built page.
+docs/office-runbook.md text eol=lf merge=union
+docs/office-runbook.d/** text eol=lf
+
+# Built byte for byte from LF fragments (#1628), so a Windows checkout must keep LF too.
+docs/voice-commands.d/** text eol=lf
+docs/VOICE_COMMANDS.md text eol=lf
+
+# .env.example and docs/CONFIGURATION.md are built from config.d/ (scripts/build_config.py), so they are not union
+# merged (#2218): a union could quietly mix two builds. A clash there is a real conflict, fixed by running the build.
+
+# Files that every new feature adds a few lines to at the same spot: on a merge, git keeps both
+# sides instead of stopping with a conflict. Only for append-style files, never for code.
+docs/VOICE_COMMANDS.md merge=union
+
+# Built byte for byte from LF fragments by scripts/build_config.py, also on Windows: on a Windows checkout the
+# fragments came out CRLF and the build refused them ("use LF line ends").
+config.d/** text eol=lf
+.env.example text eol=lf
+docs/CONFIGURATION.md text eol=lf

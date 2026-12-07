@@ -1,0 +1,1 @@
+| "what was that alert?", "read me the last alert" | Reads the newest alert from today at the PC, masked the same way as on the TV: "At 9:04: CI failed. arvex main, tests red." / "No alerts yet today." Works while the TV is private |

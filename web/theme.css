@@ -1,0 +1,24 @@
+/* Screen-look themes (#1239, web/app-theme.js): a theme sets these accents on body, and they ease to its colours
+   over 0.4 s, like the face's own colours. Registered as colours so they can ease; the initial values are
+   today's (web/style.css :root). Never themed: --ink, --ink-dim, --danger, the camera dot and the confirm colours.
+   The TV layout's own transition (web/layout.css) repeats these fades. */
+@property --bg { syntax: "<color>"; inherits: true; initial-value: #02060c; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #46c8ff; }
+@property --accent-listen { syntax: "<color>"; inherits: true; initial-value: #8beaff; }
+@property --accent-think { syntax: "<color>"; inherits: true; initial-value: #ffb84d; }
+@property --accent-speak { syntax: "<color>"; inherits: true; initial-value: #5ad8ff; }
+
+/* --state-accent is declared on :root, so idle would keep today's cyan. Work it out from the body's --accent;
+   the body[data-state=...] rules are more specific and still win. */
+body {
+  --theme-fade: 400ms;
+  --state-accent: var(--accent);
+  transition: --bg var(--theme-fade) ease-in-out, --accent var(--theme-fade) ease-in-out,
+    --accent-listen var(--theme-fade) ease-in-out, --accent-think var(--theme-fade) ease-in-out,
+    --accent-speak var(--theme-fade) ease-in-out, --state-accent var(--theme-fade) ease-in-out;
+}
+
+/* Reduced motion: the new colours at once. Each slot keeps about the same brightness, so it reads as a hue change. */
+@media (prefers-reduced-motion: reduce) {
+  body { --theme-fade: 0ms; transition: none; }  /* 0ms also covers the TV rule in layout.css */
+}

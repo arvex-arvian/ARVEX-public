@@ -1,0 +1,546 @@
+{
+  "_notes": "Screens are in each PC's own desktop coordinates (100% scaling). 'host' says which PC shows that screen. 'zone' is the LED range behind the screen and 'axis' says which way the comet moves along it (x: left to right, y: bottom to top). Path points are fractions of a screen (0-1), measured from its top-left. Match screens by size and position, not by name.",
+  "follower_ip": "",
+  "port": 21400,
+  "wled": [
+    "",
+    21324
+  ],
+  "screens": [
+    {
+      "id": "LAP",
+      "host": "private",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "zone": [
+        300,
+        500
+      ],
+      "axis": "x"
+    },
+    {
+      "id": "LEN",
+      "host": "private",
+      "x": -1080,
+      "y": -1480,
+      "w": 1080,
+      "h": 2560,
+      "zone": [
+        500,
+        599
+      ],
+      "axis": "y"
+    },
+    {
+      "id": "BOT",
+      "host": "dilshan",
+      "x": 1920,
+      "y": -267,
+      "w": 3440,
+      "h": 1440,
+      "zone": [
+        300,
+        500
+      ],
+      "axis": "x"
+    },
+    {
+      "id": "TOP",
+      "host": "dilshan",
+      "x": 1907,
+      "y": -1707,
+      "w": 3440,
+      "h": 1440,
+      "zone": [
+        400,
+        438
+      ],
+      "axis": "x",
+      "rev": true
+    },
+    {
+      "id": "ACER",
+      "host": "dilshan",
+      "x": -13,
+      "y": -1080,
+      "w": 1920,
+      "h": 1080,
+      "zone": [
+        74,
+        199
+      ],
+      "axis": "x"
+    },
+    {
+      "id": "DLAP",
+      "host": "dilshan",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1200,
+      "zone": [
+        233,
+        299
+      ],
+      "axis": "x"
+    }
+  ],
+  "shows": {
+    "wake": {
+      "face": "TOP",
+      "solo_face": "LAP",
+      "gather": 1.4,
+      "hold": 0.6,
+      "flash": 0.4,
+      "path": [
+        {
+          "screen": "LAP",
+          "dur": 1.7,
+          "pts": [
+            [
+              0.95,
+              0.9
+            ],
+            [
+              0.8,
+              0.7
+            ],
+            [
+              0.65,
+              0.88
+            ],
+            [
+              0.5,
+              0.7
+            ],
+            [
+              0.35,
+              0.85
+            ],
+            [
+              0.15,
+              0.6
+            ],
+            [
+              0,
+              0.5
+            ]
+          ]
+        },
+        {
+          "screen": "LEN",
+          "dur": 1.4,
+          "pts": [
+            [
+              1,
+              0.9
+            ],
+            [
+              0.75,
+              0.65
+            ],
+            [
+              0.85,
+              0.4
+            ],
+            [
+              0.5,
+              0.25
+            ],
+            [
+              0.15,
+              0.15
+            ],
+            [
+              0,
+              0.2
+            ]
+          ]
+        },
+        {
+          "screen": "BOT",
+          "dur": 1.7,
+          "pts": [
+            [
+              1,
+              0.3
+            ],
+            [
+              0.8,
+              0.5
+            ],
+            [
+              0.65,
+              0.35
+            ],
+            [
+              0.45,
+              0.6
+            ],
+            [
+              0.25,
+              0.45
+            ],
+            [
+              0.1,
+              0.7
+            ],
+            [
+              0,
+              0.9
+            ]
+          ]
+        },
+        {
+          "screen": "DLAP",
+          "dur": 1.1,
+          "pts": [
+            [
+              1,
+              0.4
+            ],
+            [
+              0.7,
+              0.3
+            ],
+            [
+              0.55,
+              0.55
+            ],
+            [
+              0.35,
+              0.8
+            ],
+            [
+              0.2,
+              0.5
+            ],
+            [
+              0.1,
+              0
+            ]
+          ]
+        },
+        {
+          "screen": "ACER",
+          "dur": 1.7,
+          "pts": [
+            [
+              0.1,
+              1
+            ],
+            [
+              0.15,
+              0.7
+            ],
+            [
+              0.3,
+              0.35
+            ],
+            [
+              0.45,
+              0.68
+            ],
+            [
+              0.6,
+              0.32
+            ],
+            [
+              0.78,
+              0.65
+            ],
+            [
+              1,
+              0.5
+            ]
+          ]
+        },
+        {
+          "screen": "TOP",
+          "dur": 2.2,
+          "face": true,
+          "pts": [
+            [
+              0,
+              0.5
+            ],
+            [
+              0.25,
+              0.55
+            ],
+            [
+              0.4,
+              0.4
+            ],
+            [
+              0.55,
+              0.3
+            ],
+            [
+              0.65,
+              0.5
+            ],
+            [
+              0.55,
+              0.7
+            ],
+            [
+              0.42,
+              0.55
+            ],
+            [
+              0.5,
+              0.5
+            ]
+          ]
+        }
+      ]
+    },
+    "sleep": {
+      "reverse_of": "wake",
+      "speed": 1.9,
+      "hold": 0.4,
+      "break": 1.0,
+      "tail": 0.3
+    }
+  },
+  "path": [
+    {
+      "do": "run",
+      "screen": "LAP",
+      "from": [
+        0.9,
+        0.92
+      ],
+      "to": [
+        0.1,
+        0.92
+      ],
+      "dur": 6.5,
+      "crates": [
+        0.35,
+        0.7
+      ]
+    },
+    {
+      "do": "jump",
+      "to_screen": "LEN",
+      "to": [
+        0.55,
+        0.93
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "height": 140,
+      "dur": 1.0
+    },
+    {
+      "do": "climb",
+      "screen": "LEN",
+      "platforms": [
+        [
+          0.3,
+          0.78
+        ],
+        [
+          0.72,
+          0.63
+        ],
+        [
+          0.28,
+          0.48
+        ],
+        [
+          0.72,
+          0.33
+        ],
+        [
+          0.3,
+          0.18
+        ]
+      ],
+      "hop": 0.95,
+      "rest": 0.3
+    },
+    {
+      "do": "jump",
+      "to_screen": "BOT",
+      "to": [
+        0.93,
+        0.88
+      ],
+      "dir": [
+        -1,
+        0.3
+      ],
+      "height": 160,
+      "dur": 1.6,
+      "flip": true
+    },
+    {
+      "do": "run",
+      "screen": "BOT",
+      "to": [
+        0.5,
+        0.88
+      ],
+      "dur": 4.0,
+      "crates": [
+        0.6
+      ]
+    },
+    {
+      "do": "swing",
+      "screen": "BOT",
+      "anchor": [
+        0.45,
+        0.0
+      ],
+      "len": 0.55,
+      "theta0": 55,
+      "grab": 0.5,
+      "dur": 1.7
+    },
+    {
+      "do": "jump",
+      "to_screen": "TOP",
+      "to": [
+        0.3,
+        0.88
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "height": 120,
+      "dur": 1.2,
+      "flip": true
+    },
+    {
+      "do": "run",
+      "screen": "TOP",
+      "to": [
+        0.06,
+        0.88
+      ],
+      "dur": 3.5,
+      "crates": [
+        0.5
+      ]
+    },
+    {
+      "do": "jump",
+      "to_screen": "ACER",
+      "to": [
+        0.94,
+        0.88
+      ],
+      "dir": [
+        -1,
+        0.1
+      ],
+      "height": 120,
+      "dur": 1.3
+    },
+    {
+      "do": "run",
+      "screen": "ACER",
+      "to": [
+        0.4,
+        0.88
+      ],
+      "dur": 3.5
+    },
+    {
+      "do": "jump",
+      "to_screen": "DLAP",
+      "to": [
+        0.5,
+        0.85
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "height": 150,
+      "dur": 1.3,
+      "flip": true
+    },
+    {
+      "do": "finale",
+      "screen": "DLAP",
+      "dur": 8.5
+    }
+  ],
+  "solo_path": [
+    {
+      "do": "run",
+      "screen": "LAP",
+      "from": [
+        0.9,
+        0.92
+      ],
+      "to": [
+        0.1,
+        0.92
+      ],
+      "dur": 6.5,
+      "crates": [
+        0.35,
+        0.7
+      ]
+    },
+    {
+      "do": "jump",
+      "to_screen": "LEN",
+      "to": [
+        0.55,
+        0.93
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "height": 140,
+      "dur": 1.0
+    },
+    {
+      "do": "climb",
+      "screen": "LEN",
+      "platforms": [
+        [
+          0.3,
+          0.78
+        ],
+        [
+          0.72,
+          0.63
+        ],
+        [
+          0.28,
+          0.48
+        ],
+        [
+          0.72,
+          0.33
+        ],
+        [
+          0.3,
+          0.18
+        ]
+      ],
+      "hop": 0.95,
+      "rest": 0.3
+    },
+    {
+      "do": "finale",
+      "screen": "LEN",
+      "dur": 8.5
+    }
+  ],
+  "_private": "follower_ip (DILSHAN's tailnet address) and the WLED LAN address are left empty here; the live copies on the PCs hold them. Port them to env or data/*.local.json, never the repo."
+}

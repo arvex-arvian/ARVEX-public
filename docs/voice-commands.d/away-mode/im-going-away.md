@@ -1,0 +1,1 @@
+| "I'm going away", "I'm going on a trip", "keep the PC awake", "turn on away mode" | Saves your plugged-in sleep settings and sets sleep and hibernate to never, so the iPhone can start ARVEX while you travel. Stays on after a restart |

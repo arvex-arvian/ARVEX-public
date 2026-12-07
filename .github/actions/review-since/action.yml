@@ -1,0 +1,123 @@
+name: Review since
+description: >
+  For a reviewer asked to look at a PR again, find the commit it last reviewed (its
+  "Reviewed: <sha>" line) and say to review only what changed since then.
+
+inputs:
+  role:
+    description: Reviewer role, matching the "### <role>" heading of its comments
+    required: true
+  number:
+    description: Pull request number
+    required: true
+  head:
+    description: The commit being reviewed now (checked out in the workspace)
+    required: true
+  full_if_risky:
+    description: >
+      "true" for a full review anyway when the new commits touch a risky path (the office, PC
+      tools, secrets, the server, audio; scripts/approver_model.py --any-risky)
+    default: "false"
+
+outputs:
+  note:
+    description: Text to add to the role's task, or empty for a full review
+    value: ${{ steps.since.outputs.note }}
+  cheap_recheck:
+    description: >
+      "true" when this is a re-review of new commits that touch no risky path, so the re-check
+      can use the cheaper model (for the security reviewer, only if its last review found no Must
+      fix). The role's first review of a PR never gets it.
+    value: ${{ steps.since.outputs.cheap_recheck }}
+  same:
+    description: >
+      "true" only on our own Gitea, when this reviewer (not the approver) already reviewed this very
+      commit: skip its run and use must_fix below
+    value: ${{ steps.since.outputs.same }}
+  must_fix:
+    description: With same, "true" or "false" as read from that review (anything unclear is "true")
+    value: ${{ steps.since.outputs.must_fix }}
+
+runs:
+  using: composite
+  steps:
+    - id: since
+      shell: bash
+      env:
+        ROLE: ${{ inputs.role }}
+        NUMBER: ${{ inputs.number }}
+        HEAD_SHA: ${{ inputs.head }}
+        FULL_IF_RISKY: ${{ inputs.full_if_risky }}
+      run: |
+        # Any problem means a full review, so this can only ever save usage, never skip one.
+        # Only the line right under the heading counts, so a quoted "Reviewed:" line can't move it.
+        prev=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate -q \
+          '.[] | select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))) | select(.body | startswith("### " + env.ROLE)) | (.body | split("\n")[1] // "")' \
+          2>/dev/null | grep -oE '^Reviewed: [0-9a-f]{40}' | tail -1 | cut -d' ' -f2 || true)
+        # Our own Gitea (#123): one review per commit. A reviewer that already reviewed this very commit
+        # isn't run again, and its Must fix is read back from that comment (scripts/approver_shortcut.py
+        # --role). Never the approver: asking it again is how a CHANGES REQUESTED gets another look.
+        same=false
+        must_fix=true
+        if [ "$GITHUB_SERVER_URL" != https://github.com ] && [ "$ROLE" != approver ] && [ -n "$prev" ] && [ "$prev" = "$HEAD_SHA" ]; then
+          shortcut="$GITHUB_ACTION_PATH/../../../scripts/approver_shortcut.py"
+          if gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate > "$RUNNER_TEMP/review-same.json" 2>/dev/null &&
+             found=$(python3 -I "$shortcut" --head "$HEAD_SHA" --comments "$RUNNER_TEMP/review-same.json" --role "$ROLE" 2>/dev/null) &&
+             [ "$(jq -r .found <<<"$found")" = true ]; then
+            same=true
+            [ "$(jq -r .must_fix <<<"$found")" = false ] && must_fix=false
+            echo "The $ROLE already reviewed $HEAD_SHA (must fix: $must_fix), so it isn't run again."
+          fi
+        fi
+        echo "same=$same" >> "$GITHUB_OUTPUT"
+        echo "must_fix=$must_fix" >> "$GITHUB_OUTPUT"
+        note=""
+        cheap=false
+        risky=true
+        # The rule lives next to this action on the default branch. If it can't be read, the new
+        # commits count as risky.
+        rule="$GITHUB_ACTION_PATH/../../../scripts/approver_model.py"
+        if [ -n "$prev" ]; then
+          # If the diff fails (prev not fetched) the list is empty and reads as not risky; that is safe
+          # only because the merge-base check below then fails too, so nothing gets cheaper.
+          risky=$(git diff --name-only "$prev" "$HEAD_SHA" 2>/dev/null | python3 -I "$rule" --any-risky 2>/dev/null) || risky=true
+          [ "$risky" = false ] || risky=true
+        fi
+        full=false
+        if [ "$FULL_IF_RISKY" = true ] && [ "$risky" = true ]; then
+          full=true
+          [ -z "$prev" ] || echo "The new commits touch risky paths, so the $ROLE reviews in full."
+        fi
+        if [ "$full" = false ] && [ -n "$prev" ] && [ "$prev" != "$HEAD_SHA" ] && git merge-base --is-ancestor "$prev" "$HEAD_SHA" 2>/dev/null; then
+          changed=$(git diff --name-only "$prev" "$HEAD_SHA" | wc -l)
+          echo "The $ROLE last reviewed $prev; $changed files changed since then."
+          # A re-check can use the cheaper model only when this role already reviewed the PR in a real
+          # Claude run (not a "No Claude run" verdict or a carried approval) and nothing risky changed
+          # since that run. Any failure leaves it on the strong model.
+          ran=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate -q \
+            '.[] | select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))) | select(.body | startswith("### " + env.ROLE))
+                 | select(.body | contains("No Claude run") | not) | (.body | split("\n")[1] // "")' \
+            2>/dev/null | grep -oE '^Reviewed: [0-9a-f]{40}' | tail -1 | cut -d' ' -f2 || true)
+          if [ -n "$ran" ] && git merge-base --is-ancestor "$ran" "$HEAD_SHA" 2>/dev/null; then
+            ran_risky=$(git diff --name-only "$ran" "$HEAD_SHA" 2>/dev/null | python3 -I "$rule" --any-risky 2>/dev/null) || ran_risky=true
+            [ "$ran_risky" = false ] && cheap=true
+          fi
+          # The security reviewer re-checks on the strong model when its own last review found a Must fix.
+          if [ "$cheap" = true ] && [ "$ROLE" = security-reviewer ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate 2>/dev/null |
+              jq -rs 'add // [] | [.[] | select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))) | select(.body | startswith("### security-reviewer"))] | last | .body // ""' \
+              > "$RUNNER_TEMP/last-security.md" 2>/dev/null || : > "$RUNNER_TEMP/last-security.md"
+            pick=$(printf 'x\n' | python3 -I "$rule" --security-comment "$RUNNER_TEMP/last-security.md" 2>/dev/null) || pick=strong
+            [ "${pick%% *}" = cheap ] || cheap=false
+          fi
+          note="This is a re-review. You last reviewed $prev, so do not review the whole PR again: read only what changed since then (git diff $prev $HEAD_SHA, $changed files), check that the Must fix items from your last comment (and from the other reviewers, if you are the approver) are resolved, and judge whether the new changes are safe and correct. Keep your comment short."
+        else
+          echo "Full review for the $ROLE."
+        fi
+        echo "Cheaper model for this re-check: $cheap."
+        echo "cheap_recheck=$cheap" >> "$GITHUB_OUTPUT"
+        {
+          echo "note<<NOTE_EOF"
+          echo "$note"
+          echo "NOTE_EOF"
+        } >> "$GITHUB_OUTPUT"

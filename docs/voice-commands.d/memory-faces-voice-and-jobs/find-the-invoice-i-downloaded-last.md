@@ -1,0 +1,1 @@
+| "find the invoice I downloaded last week", "where's that PDF from yesterday?" | Looks for files by part of the name, kind (PDF, spreadsheet, photo...) and day, only in your allowed folders (`ARVEX_FILE_ROOTS`). Says the newest match by name, folder and day, never the full path, and offers to show it |

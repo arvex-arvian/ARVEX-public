@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARVEX Trading Watch</title>
+<style>
+:root{--bg:#070b12;--card:#0e1624;--fg:#e6f0ff;--mut:#7f93b0;--cy:#38d6ff;--up:#2ee59d;--dn:#ff5a6e;--am:#ffb83d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr;gap:12px;padding:14px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:1.3rem;letter-spacing:.15em;color:var(--cy)}
+.badge{padding:4px 12px;border-radius:999px;font-weight:700;font-size:.9rem}
+.paper{background:#38d6ff22;color:var(--cy)}.test{background:#ffb83d22;color:var(--am)}.live{background:#ff5a6e33;color:var(--dn)}
+.price{font-size:2.2rem;font-weight:700}
+main{display:grid;grid-template-columns:2fr 1fr;gap:12px;min-height:0}
+@media(max-width:900px){main{grid-template-columns:1fr}body{height:auto}}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;min-height:0;overflow:auto}
+.card h2{margin:0 0 8px;font-size:.8rem;letter-spacing:.12em;color:var(--mut);text-transform:uppercase}
+.side{display:grid;gap:12px;grid-auto-rows:min-content}
+.kv{display:flex;justify-content:space-between;padding:3px 0}.mut{color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}.am{color:var(--am)}
+.bar{height:8px;border-radius:4px;background:#ffffff14;overflow:hidden;margin:2px 0 8px}.bar i{display:block;height:100%;background:var(--cy)}
+#log div{padding:5px 0;border-bottom:1px solid #ffffff12;font-size:.92rem}
+svg{width:100%;height:100%;min-height:300px}
+</style></head><body>
+<header>
+  <h1>ARVEX · TRADING WATCH</h1>
+  <span id="modes"></span>
+  <span class="price" id="price">–</span>
+</header>
+<main>
+  <div class="card" style="display:flex;flex-direction:column"><h2>BTCUSDT daily · EMA 20 / 50 · markers = bot decisions</h2><div style="flex:1;min-height:0"><svg id="chart" viewBox="0 0 900 400" preserveAspectRatio="xMidYMid meet"></svg></div></div>
+  <div class="side">
+    <div class="card"><h2>Ask the analyst (analysis only)</h2>
+      <form id="askf" style="display:flex;gap:6px"><input id="q" placeholder="analyze BTC 1h � what's the trend � leverage 10x" style="flex:1;background:#070b12;color:#e6f0ff;border:1px solid #ffffff22;border-radius:8px;padding:8px"><button style="background:#38d6ff;border:0;border-radius:8px;padding:8px 12px;font-weight:700">Ask</button></form>
+      <div id="ans" class="mut" style="margin-top:8px;font-size:.92rem"></div></div>
+    <div class="card"><h2>Status</h2><div id="status"></div></div>
+    <div class="card"><h2>Risk limits used</h2><div id="limits"></div></div>
+    <div class="card"><h2>Paper vs buy-and-hold</h2><div id="paper"></div></div>
+    <div class="card"><h2>Last decisions</h2><div id="log"></div></div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=(n,d=2)=>Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+function ema(v,n){const k=2/(n+1),o=[v[0]];for(let i=1;i<v.length;i++)o.push(v[i]*k+o[i-1]*(1-k));return o}
+let spoken=null;
+function speak(t){try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function tick(){
+  let d;try{d=await (await fetch('/api/data',{cache:'no-store'})).json()}catch(e){$('price').textContent='offline';return}
+  const cs=d.candles;if(!cs.length){$('price').textContent=d.error||'no data';return}
+  const closes=cs.map(c=>c.c),e20=ema(closes,20),e50=ema(closes,50),last=closes.at(-1);
+  $('price').textContent='$'+fmt(last);
+  const L=d.limits,live=L.BOT_MODE==='live',dry=L.BOT_DRY_RUN!=='false';
+  $('modes').innerHTML=`<span class="badge paper">PAPER bot running</span> <span class="badge ${live?'live':'test'}">${live?'LIVE':'TESTNET'}${dry?' · DRY-RUN':''}</span>`;
+  // chart
+  const W=900,H=400,pad=10,lo=Math.min(...closes)*.98,hi=Math.max(...closes)*1.02,n=cs.length;
+  const x=i=>pad+(W-2*pad)*i/(n-1),y=v=>H-pad-(H-2*pad)*(v-lo)/(hi-lo);
+  const line=(a,c,w)=>`<polyline fill="none" stroke="${c}" stroke-width="${w}" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+  const dayIdx=ts=>{const t=new Date(ts).setUTCHours(0,0,0,0);return cs.findIndex(c=>new Date(c.t).setUTCHours(0,0,0,0)===t)};
+  const marks=[...d.orders.filter(o=>o.side&&!o.note.startsWith('blocked')).map(o=>({t:o.time_utc,s:o.side,src:'bot'})),
+               ...d.paper.filter(r=>r.action==='BUY'||r.action==='SELL').map(r=>({t:r.time_utc,s:r.action,src:'paper'}))];
+  const mk=marks.map(m=>{const i=dayIdx(m.t);if(i<0)return'';const up=m.s==='BUY';
+    return `<g><circle cx="${x(i)}" cy="${y(closes[i])}" r="8" fill="${up?'#2ee59d':'#ff5a6e'}"/><text x="${x(i)}" y="${y(closes[i])+(up?24:-14)}" fill="${up?'#2ee59d':'#ff5a6e'}" font-size="14" text-anchor="middle">${m.s}${m.src==='paper'?'·P':''}</text></g>`}).join('');
+  $('chart').innerHTML=line(closes,'#e6f0ff',2)+line(e20,'#38d6ff',2)+line(e50,'#ffb83d',2)+mk+
+    `<text x="14" y="22" fill="#38d6ff" font-size="13">EMA20</text><text x="70" y="22" fill="#ffb83d" font-size="13">EMA50</text>`;
+  // status
+  const s=d.state,pos=s.qty>0;
+  $('status').innerHTML=`<div class="kv"><span class="mut">Position</span><b class="${pos?'up':''}">${pos?fmt(s.qty,6)+' BTC':'flat'}</b></div>
+   <div class="kv"><span class="mut">Today P/L</span><b class="${s.day_pnl<0?'dn':'up'}">${fmt(s.day_pnl)} USDT</b></div>
+   <div class="kv"><span class="mut">Kill switch</span><b class="${d.kill?'dn':'up'}">${d.kill?'ON (all orders stopped)':'off'}</b></div>
+   <div class="kv"><span class="mut">Last order</span><b class="${s.pending?'dn':'up'}">${s.pending?'UNCONFIRMED, bot paused: '+esc(s.pending):'ok'}</b></div>
+   <div class="kv"><span class="mut">Loss halt</span><b class="${d.halt?'dn':'up'}">${d.halt?'HALTED':'ok'}</b></div>`;
+  const expo=s.qty*last,mo=+L.MAX_ORDER_USDT,me=+L.MAX_EXPOSURE_USDT,dl=+L.DAILY_LOSS_STOP_USDT;
+  const bar=(l,u,c)=>`<div class="kv"><span class="mut">${l}</span><span>${fmt(u)} / ${fmt(c,0)}</span></div><div class="bar"><i style="width:${Math.min(100,100*u/c)}%"></i></div>`;
+  $('limits').innerHTML=bar('Exposure (USDT)',expo,me)+bar('Loss today (USDT)',Math.max(0,-s.day_pnl),dl)+`<div class="kv"><span class="mut">Max single order</span><span>${fmt(mo,0)} USDT</span></div>`;
+  const p=d.paper.at(-1);
+  $('paper').innerHTML=p?`<div class="kv"><span class="mut">Paper bot</span><b>$${fmt(p.equity)}</b></div><div class="kv"><span class="mut">Buy-and-hold</span><b>$${fmt(p.buy_and_hold)}</b></div>
+   <div class="kv"><span class="mut">Difference</span><b class="${+p.equity>=+p.buy_and_hold?'up':'dn'}">${fmt(p.equity-p.buy_and_hold)}</b></div><div class="mut">${d.paper.length} runs · gate: 30 days, 20+ trades</div>`:'<span class="mut">no paper runs yet</span>';
+  const rows=[...d.orders.map(o=>({t:o.time_utc,tx:`${o.side} ${o.symbol} ${o.note}`,k:o.mode+(o.dry_run==='True'?' dry':'')})),
+              ...d.paper.filter(r=>r.action!=='hold').map(r=>({t:r.time_utc,tx:`${r.action} ${r.symbol} @ ${r.price}`,k:'paper'}))]
+    .sort((a,b)=>b.t.localeCompare(a.t)).slice(0,8);
+  $('log').innerHTML=rows.map(r=>`<div><span class="mut">${esc(r.t.slice(5,16).replace('T',' '))}</span> <span class="am">${esc(r.k)}</span><br>${esc(r.tx)}</div>`).join('')||'<span class="mut">no decisions yet</span>';
+  if(rows[0]){const key=rows[0].t+rows[0].tx;if(spoken!==null&&spoken!==key)speak(`${rows[0].k==='paper'?'Paper':'Test'} ${rows[0].tx.split(' ')[0].toLowerCase()} on ${rows[0].tx.split(' ')[1]}`);spoken=key}else spoken=spoken??'';
+}
+$('askf').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('ans').textContent='Looking...';
+  try{const r=await (await fetch('/api/ask?q='+encodeURIComponent(q))).json();$('ans').textContent=r.text;speak(r.text)}catch(x){$('ans').textContent='Analyst offline'}};
+tick();setInterval(tick,5000);
+</script></body></html>

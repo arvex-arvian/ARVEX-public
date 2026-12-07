@@ -1,0 +1,1 @@
+| "make the script shorter", "make it shorter" | Tightens the latest script and keeps the old one as `script.v1.md`. Bare "make it shorter" counts only within 10 minutes of a script. A Short with a storyboard is left as it is: "Change a shot instead." |

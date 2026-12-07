@@ -1,0 +1,124 @@
+# The office manager: fills free developer slots with ready tickets, so several
+# tickets are built at the same time. A plain script (scripts/office_manager.py),
+# no AI, so it costs nothing. See docs/automation.md, "Parallel work".
+name: Office manager
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what would start
+        type: boolean
+        default: false
+  issues:
+    types: [closed]
+  schedule:
+    - cron: "2,17,32,47 * * * *" # every 15 minutes: free (no AI), and picks up again soon after a usage pause
+
+concurrency:
+  group: office-manager
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+
+jobs:
+  dispatch:
+    # Dilshan can always press Run. Everything automatic (a closed ticket, the
+    # schedule, an office run finishing) only runs with OFFICE_AUTOPILOT on.
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.actor == (vars.OFFICE_OWNER || github.repository_owner)) ||
+      (startsWith(vars.OFFICE_AUTOPILOT, 'true') && (
+        github.event_name == 'schedule' ||
+        (github.event_name == 'issues' && github.event.sender.login == (vars.OFFICE_OWNER || github.repository_owner)) ||
+        (github.event_name == 'workflow_dispatch' && (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor))))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, issues: write, pull-requests: read, actions: write }
+    env:
+      # On Gitea the job's own token may not start workflows ("user should be an owner or a collaborator with
+      # admin write"), so the manager can't start developers. OFFICE_DISPATCH_TOKEN (a repo secret, the office
+      # bot's token) is used when set; on GitHub it is unset and the job token works as before (#924).
+      # Only on the default branch, so a manual run on an unreviewed branch never gets the bot token.
+      GH_TOKEN: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && secrets.OFFICE_DISPATCH_TOKEN || github.token }}
+      # No fixed number of developers (Dilshan, 27 Oct): every ready ticket can start. Budget and caps still apply.
+      OFFICE_SLOTS: "0"
+      OFFICE_MAX_OPEN: "0"
+      # No limits (Dilshan, 28 Oct: "don't set anything a limit unless I tell you"): 0 turns each cap off.
+      # The platform-safety limits (scripts/platform_safety.py, also 28 Oct) stay on regardless: at most 12 open
+      # PRs and 45 merged in any 24 hours, so the office never looks like abuse to the code host.
+      OFFICE_MAX_OPEN_PRS: "0"
+      # Platform-safety limits can be lowered (never raised) with these repo variables.
+      MERGED_PER_DAY: ${{ vars.MERGED_PER_DAY }}
+      OPEN_PRS: ${{ vars.OPEN_PRS }}
+      # 1 on our own server (Gitea): no platform-safety pace caps there. Unset or anything else: calm.
+      OFFICE_HOST_SELF_HOSTED: ${{ vars.OFFICE_HOST_SELF_HOSTED }}
+      OFFICE_MAX_TOTAL_PRS: "0"
+      OFFICE_DAILY_CAP: "0"
+      OFFICE_MILESTONES: ${{ vars.OFFICE_MILESTONES }}
+      OFFICE_BOT_QUEUE_MILESTONES: ${{ vars.OFFICE_BOT_QUEUE_MILESTONES }}
+      OFFICE_QUEUE_BOT: ${{ vars.OFFICE_QUEUE_BOT }}
+      # Built Earning tickets handed to a growth role per run (#1197; empty = 3, 0 = off).
+      OFFICE_GROWTH_SLOTS: ${{ vars.OFFICE_GROWTH_SLOTS }}
+      # After a usage-limit pause, try one ticket every 15 minutes (a refused run uses no usage).
+      OFFICE_PAUSE_HOURS: "0.25"
+      OFFICE_BUDGET_5H_USD: "0"
+      # Full Max week (Dilshan, 28 Oct): no dollar stop; the real plan limit and the breaker stop work, and the usage watch (#994) warns at 70% and 90%.
+      OFFICE_BUDGET_WEEK_USD: "0"
+      OFFICE_BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP || '0.85' }}
+      # Dilshan's work hours, when his Claude plan is for his job ("off" to turn off).
+      OFFICE_QUIET_HOURS: ${{ vars.OFFICE_QUIET_HOURS || 'Mon-Fri 09:00-17:00 Australia/Melbourne' }}
+      OFFICE_BUILD_IDEAS: ${{ vars.OFFICE_BUILD_IDEAS || 'true' }}
+      OFFICE_BUILD_ROLE_TICKETS: ${{ vars.OFFICE_BUILD_ROLE_TICKETS || 'false' }}
+      # Role-filed "Bug: " tickets are built without office-queue, and 2 of the slots are kept for bugs.
+      OFFICE_BUILD_ROLE_BUGS: ${{ vars.OFFICE_BUILD_ROLE_BUGS || 'true' }}
+      OFFICE_BUG_SLOTS: ${{ vars.OFFICE_BUG_SLOTS }}
+      # Labels our runners have, comma separated; unset means Linux only. A queued run for any other label is skipped.
+      OFFICE_RUNNER_LABELS: ${{ vars.OFFICE_RUNNER_LABELS }}
+      # New tickets hold once this many office runs wait for a runner; unset is 25, 0 is no limit (#1383).
+      OFFICE_MAX_WAITING_RUNS: ${{ vars.OFFICE_MAX_WAITING_RUNS }}
+      # The manager writes its plan here and the health check reads it.
+      OFFICE_PLAN_FILE: /tmp/office-plan.json
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts }
+      - name: Fill free slots
+        run: python scripts/office_manager.py ${{ inputs.dry_run && '--dry-run' || '' }}
+      # The health check: why each open PR hasn't merged, and the free fixes (re-run the
+      # approval gate, start the auto-merge). Plain script, no AI. See docs/automation.md.
+      - name: Health check
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python scripts/office_health.py ${{ inputs.dry_run && '--dry-run' || '' }}
+      # Open PRs hold back new tickets (merge first), so get them moving. This runs far more
+      # often than GitHub fires those workflows' own schedules. Each checks the autopilot,
+      # quiet hours and budget itself, and tries a PR head at most once.
+      - name: Start the conflict fixer and revise
+        if: ${{ !cancelled() && !inputs.dry_run && startsWith(vars.OFFICE_AUTOPILOT, 'true') }}
+        run: |
+          for wf in office-conflicts.yml office-revise.yml; do
+            gh workflow run "$wf" --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not start $wf"
+          done
+      # The pinned "New features: live list" issue: follows features as they start, merge and
+      # ship. Edits the issue only when the list changed. Plain script, no AI.
+      - name: Update the feature list
+        if: ${{ !cancelled() && !inputs.dry_run }}
+        continue-on-error: true
+        run: python scripts/feature_list.py
+      # The "ARVEX office" project board: who works on which ticket. Needs the
+      # OFFICE_PROJECT_TOKEN secret (see docs/automation.md, "Board"); skipped without it.
+      - name: Update the project board
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.OFFICE_PROJECT_TOKEN }}
+          OFFICE_PROJECT_TITLE: ${{ vars.OFFICE_PROJECT_TITLE }}
+        run: python scripts/office_board.py ${{ inputs.dry_run && '--dry-run' || '' }}

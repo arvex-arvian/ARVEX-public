@@ -1,0 +1,58 @@
+name: CI result
+description: >
+  Read CI's result for one commit (the "test (…)" checks from ci.yml), waiting a while
+  if it is still running, so the approver doesn't have to run the same checks again.
+  Read-only: the start-ci action, in its own job, starts CI when nothing did.
+
+inputs:
+  sha:
+    description: The commit to read
+    required: true
+  wait_seconds:
+    description: How long to wait for CI that is still running or not started yet
+    default: "900"
+
+outputs:
+  state:
+    description: green, red, pending (still running when the wait ran out) or missing (no CI on this commit)
+    value: ${{ steps.ci.outputs.state }}
+  summary:
+    description: One line for the approver's task
+    value: ${{ steps.ci.outputs.summary }}
+
+runs:
+  using: composite
+  steps:
+    - id: ci
+      shell: bash
+      env:
+        SHA: ${{ inputs.sha }}
+        WAIT: ${{ inputs.wait_seconds }}
+      run: |
+        # Anything unclear ends as missing or pending, which the approver treats as a blocker.
+        deadline=$(( $(date +%s) + WAIT ))
+        while :; do
+          checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+            -q '[.check_runs[] | select(.app.slug == "github-actions") | select(.name | startswith("test ("))]
+                 | group_by(.name) | map(max_by(.id))') || { unread=1; checks='[]'; }  # a re-run's newest attempt counts
+          total=$(jq length <<<"$checks")
+          running=$(jq '[.[] | select(.status != "completed")] | length' <<<"$checks")
+          failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success", "skipped", "neutral", "cancelled") | not)) | .name] | join(", ")' <<<"$checks")
+          cancelled=$(jq -r '[.[] | select(.conclusion == "cancelled") | .name] | join(", ")' <<<"$checks")
+          if [ -n "$failed" ]; then
+            state=red; summary="CI failed on this commit: $failed."; break
+          elif [ "$total" -gt 0 ] && [ "$running" -eq 0 ] && [ -n "$cancelled" ]; then
+            state=red; summary="CI was cancelled on this commit (usually a newer push): $cancelled."; break
+          elif [ "$total" -gt 0 ] && [ "$running" -eq 0 ]; then
+            state=green; summary="CI passed on this commit ($total test jobs: ruff and pytest on Windows and Ubuntu)."; break
+          elif [ "$(date +%s)" -ge "$deadline" ]; then
+            if [ -n "${unread:-}" ]; then state=missing; summary="Could not read CI on this commit (see the error above)."
+            elif [ "$total" -eq 0 ]; then state=missing; summary="CI has not run on this commit."
+            else state=pending; summary="CI was still running on this commit after the wait ($running of $total test jobs)."; fi
+            break
+          fi
+          sleep 30
+        done
+        echo "$summary"
+        echo "state=$state" >> "$GITHUB_OUTPUT"
+        echo "summary=$summary" >> "$GITHUB_OUTPUT"

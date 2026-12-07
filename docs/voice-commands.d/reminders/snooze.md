@@ -1,0 +1,1 @@
+| "snooze", "snooze it", "snooze for 30 minutes", "snooze for an hour", "snooze for half an hour" | Reminds you again (10 minutes if you give no time). Works for 10 minutes after a reminder. No call to Claude |

@@ -1,0 +1,141 @@
+# Auto-merge: once the approver says APPROVE (the PR has the ready-to-merge label),
+# turn on GitHub auto-merge. GitHub then merges the PR itself only when every
+# required check on main passes, including "Approval gate" and CI. Opt-in with the
+# OFFICE_AUTOMERGE variable. See docs/automation.md, "Auto-merge".
+name: Office auto-merge
+
+on:
+  workflow_run:
+    # Approval gate: merge as soon as the gate passes, not at the next timer (#624).
+    workflows: [Office pipeline, PR review, Role on label, Release, Office revise, Office review PR, Approval gate]
+    types: [completed]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: office-automerge
+  cancel-in-progress: false
+
+jobs:
+  automerge:
+    # The office's health check starts it too (github-actions[bot]) when an approved, green PR
+    # sits unmerged. It only ever merges what the required Approval gate passed.
+    if: |
+      startsWith(vars.OFFICE_AUTOMERGE, 'true') && (github.event_name != 'workflow_dispatch' ||
+        github.actor == (vars.OFFICE_OWNER || github.repository_owner) || (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor))))
+    # The fast lane (#1328): OFFICE_FAST_RUNNER names its runner label; unset, this is ubuntu-latest as before.
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions: { contents: write, pull-requests: write, actions: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - name: Check main requires the approval gate
+        id: rules
+        run: |
+          # Without a required "Approval gate" check, auto-merge would merge as soon as
+          # CI passes, approved or not. Refuse to turn it on in that case.
+          default=$(gh api "repos/$REPO" -q .default_branch)
+          if gh api "repos/$REPO/rules/branches/$default" \
+              -q '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | index("Approval gate") != null' \
+              | grep -qx true; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::$default has no ruleset requiring the 'Approval gate' check, so auto-merge stays off. See docs/automation.md."
+          fi
+      # Reads verdicts with the default branch's script, never a PR's own copy.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office, sparse-checkout: scripts }
+      # A fresh APPROVE for the current head clears an old changes-requested label, even when
+      # the run that posted it never relabelled the PR (#835 sat with both for 40 minutes).
+      # Only the gate's own reading counts: the latest approver verdict on this exact head.
+      - name: Clear changes-requested on approved heads
+        run: |
+          gh pr list --repo "$REPO" --state open --label changes-requested --limit 50 \
+            --json number,headRefOid,headRepositoryOwner \
+            -q '.[] | select(.headRepositoryOwner.login == "'"$GITHUB_REPOSITORY_OWNER"'") | "\(.number) \(.headRefOid)"' |
+          while read -r pr head; do
+            gh api "repos/$REPO/issues/$pr/comments?per_page=100" --paginate > "$RUNNER_TEMP/comments.json" || continue
+            approve=$(python3 -I .office/scripts/approver_shortcut.py --head "$head" --comments "$RUNNER_TEMP/comments.json" |
+              jq -r '.found and .approve') || continue
+            if [ "$approve" = "true" ]; then
+              echo "#$pr: ${head:0:7} is approved, so changes-requested comes off"
+              gh pr edit "$pr" --repo "$REPO" --add-label ready-to-merge --remove-label changes-requested ||
+                echo "::warning::Could not relabel #$pr"
+            fi
+          done
+      - name: Turn on auto-merge for approved PRs
+        if: steps.rules.outputs.ok == 'true'
+        run: |
+          gh pr list --repo "$REPO" --state open --label ready-to-merge --limit 50 \
+            --json number,isDraft,autoMergeRequest,labels,headRepositoryOwner \
+            -q '.[] | select(.isDraft | not) | select(.autoMergeRequest == null)
+                    | select(.headRepositoryOwner.login == "'"$GITHUB_REPOSITORY_OWNER"'")
+                    | select([.labels[].name] | index("changes-requested") | not)
+                    | select([.labels[].name] | index("merge-conflict") | not) | .number' |
+          while read -r pr; do
+            echo "Trying auto-merge for #$pr"
+            # Our own commit body: GitHub's default squash message adds a
+            # Co-authored-by line per commit author, and Dilshan wants none.
+            closes=$(gh pr view "$pr" --repo "$REPO" --json body -q .body |
+              grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | sort -u | paste -sd ' ' -)
+            body=$(printf '%s\n\nMerged by the office after the approver approved it.' "${closes:-No linked issue.}")
+            # Our own Gitea keeps no auto-merge request the office can see (docs/gitea.md, "The gh stand-in"),
+            # so there every PR goes straight to the direct merge below.
+            if [ "$GITHUB_SERVER_URL" = https://github.com ] && gh pr merge "$pr" --repo "$REPO" --auto --squash --body "$body"; then continue; fi
+            # GitHub won't turn on auto-merge for a PR that is already mergeable
+            # ("clean"), for example once a failed gate goes green again. Merge it
+            # now, but only when the Approval gate passed on this exact head.
+            read -r head state < <(gh pr view "$pr" --repo "$REPO" --json headRefOid,mergeStateStatus \
+              -q '"\(.headRefOid) \(.mergeStateStatus)"')
+            gate=$(gh api "repos/$REPO/commits/$head/status?per_page=100" \
+              -q '[.statuses[] | select(.context == "Approval gate")][0].state // ""')
+            # On Gitea CLEAN only means "no conflict, not a draft", so CI's "test (…)" jobs must also be green on
+            # this head (the newest try of each counts). GitHub's CLEAN already includes the required checks.
+            ci=green
+            if [ "$GITHUB_SERVER_URL" != https://github.com ]; then
+              ci=$(gh api "repos/$REPO/commits/$head/check-runs?per_page=100" \
+                -q '[.check_runs[] | select(.name | startswith("test ("))] | group_by(.name) | map(max_by(.id))
+                    | if length > 0 and all(.[]; .status == "completed" and (.conclusion | IN("success", "skipped", "neutral")))
+                      then "green" else "not green" end' || echo "unknown")
+            fi
+            if [ "$state" = "CLEAN" ] && [ "$gate" = "success" ] && [ "$ci" = green ]; then
+              echo "#$pr is already mergeable, merging it now"
+              gh pr merge "$pr" --repo "$REPO" --squash --body "$body" --match-head-commit "$head" ||
+                echo "::warning::Could not merge #$pr"
+            else
+              echo "::warning::Could not turn on auto-merge for #$pr (merge state $state, gate ${gate:-missing}, CI ${ci:-unknown})"
+            fi
+          done
+      # A merge made by GitHub for this workflow's token does not start other workflows,
+      # so start the ones that must follow a change on main.
+      - name: Follow up recent auto-merges
+        if: github.event_name == 'schedule'
+        env:
+          AUTOPILOT: ${{ startsWith(vars.OFFICE_AUTOPILOT, 'true') }}
+        run: |
+          since=$(date -u -d '31 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          merged=$(gh pr list --repo "$REPO" --state merged --search "merged:>=$since" --limit 20 \
+            --json mergedBy -q '[.[] | select(.mergedBy.login | . == "github-actions" or IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))] | length')
+          if [ "${merged:-0}" -gt 0 ]; then
+            gh workflow run conflict-check.yml --repo "$REPO"
+            if [ "$AUTOPILOT" = "true" ]; then gh workflow run office-manager.yml --repo "$REPO" || true; fi
+          fi
+      # This schedule fires more reliably than office-ci.yml's own, and fix-round
+      # pushes from other workflows start neither workflow, so nudge both every time.
+      # Runs even if a step above failed. (With OFFICE_AUTOMERGE off, this job is
+      # skipped and both workflows rely on their own schedules.)
+      - name: Start CI, the conflict fixer and revise on office PRs
+        if: always() && github.event_name == 'schedule'
+        run: |
+          for wf in office-ci.yml office-conflicts.yml office-revise.yml; do
+            gh workflow run "$wf" --repo "$REPO" || echo "::warning::Could not start $wf"
+          done

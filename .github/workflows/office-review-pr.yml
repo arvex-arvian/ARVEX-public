@@ -1,0 +1,123 @@
+# Review desk on one PR, started on its own (#624): by a fix round once its developer pushed,
+# and by the health check for a PR whose newest commit has no verdict. A run of its own per PR,
+# so reviewers work on many PRs at once while the next fix rounds and new tickets carry on.
+# The same desk as every other PR gets (office-review.yml): code, security and QA reviewers in
+# parallel, then the approver.
+name: Office review PR
+run-name: "Review desk on PR #${{ inputs.pr_number }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: The pull request to review
+        type: number
+        required: true
+
+# One desk per PR at a time; a second start waits, then the reviewers only read what changed.
+concurrency:
+  group: review-pr-${{ inputs.pr_number }}
+  cancel-in-progress: false
+
+env:
+  # The owner as a person (Dilshan): on Gitea the repo belongs to the arvex org, so the repo variable
+  # OFFICE_OWNER names him there; unset (GitHub) it is the repository owner, as before.
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+
+jobs:
+  scope:
+    if: github.actor == (vars.OFFICE_OWNER || github.repository_owner) || (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor)))
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, issues: read, pull-requests: write, actions: read }
+    outputs:
+      ok: ${{ steps.pr.outputs.ok }}
+      office: ${{ steps.pr.outputs.office }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ inputs.pr_number }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      # The rules come from the default branch, never from a PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", sparse-checkout: scripts }
+      # Only open, non-draft PRs from this repository; office branches may get the desk's fix round.
+      # A start by the office (not Dilshan by hand) keeps the office's switches: the autopilot, quiet
+      # hours, the budget and an office-paused label, like the fix rounds.
+      - id: pr
+        env:
+          OFFICE_QUIET_HOURS: ${{ vars.OFFICE_QUIET_HOURS || 'Mon-Fri 09:00-17:00 Australia/Melbourne' }}
+          OFFICE_BUDGET_5H_USD: "0"
+          # Full Max week (Dilshan, 28 Oct): no dollar stop; the real plan limit and the breaker stop work, and the usage watch (#994) warns at 70% and 90%.
+          OFFICE_BUDGET_WEEK_USD: "0"
+          OFFICE_BUDGET_STOP: ${{ vars.OFFICE_BUDGET_STOP }}
+          AUTOPILOT: ${{ startsWith(vars.OFFICE_AUTOPILOT, 'true') }}
+          BY_OFFICE: ${{ github.actor != (vars.OFFICE_OWNER || github.repository_owner) }}
+        run: |
+          if [ "$BY_OFFICE" = true ]; then
+            if [ "$AUTOPILOT" != true ]; then echo "::notice::Autopilot is off; no review."; exit 0; fi
+            quiet=$(python scripts/office_manager.py --quiet-check)
+            if [ -n "$quiet" ]; then echo "::notice::$quiet"; exit 0; fi
+            budget=$(python scripts/office_manager.py --budget-check)
+            if [ -n "$budget" ]; then echo "::notice::$budget"; exit 0; fi
+            paused=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label office-paused --limit 1 --json number -q length)
+            if [ "${paused:-1}" != 0 ]; then echo "::notice::The office is paused (office-paused label); no review."; exit 0; fi
+          fi
+          read -r state draft repo branch < <(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+            -q '"\(.state) \(.draft) \(.head.repo.full_name) \(.head.ref)"')
+          if [ "$state" != open ] || [ "$draft" = true ] || [ "$repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "::notice::#$PR is not an open, ready PR from this repository; no review."
+            exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          case "$branch" in office/*) echo "office=true" >> "$GITHUB_OUTPUT" ;; *) echo "office=false" >> "$GITHUB_OUTPUT" ;; esac
+      # Lesson 9 (#1947): Closes on a ticket with open items becomes Part of before the review starts.
+      # Only the PR body is edited; any failure is logged and the review goes on.
+      - if: steps.pr.outputs.ok == 'true'
+        continue-on-error: true
+        run: python scripts/closes_check.py "$PR"
+
+  review:
+    needs: scope
+    if: needs.scope.outputs.ok == 'true'
+    # actions and checks: the review desk starts CI if nothing did and the approver reads it (#503).
+    permissions: { contents: write, pull-requests: write, issues: write, actions: write, checks: read }
+    # One review desk per PR at a time on our own Gitea (#123): a second ask waits, then finds the verdict
+    # on that commit and stops. On GitHub each run keeps a group of its own, as before.
+    concurrency:
+      group: ${{ github.server_url != 'https://github.com' && format('review-desk-{0}', inputs.pr_number) || format('review-desk-run-{0}', github.run_id) }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/office-review.yml
+    with:
+      # A dispatched input arrives as a string ("806"), and passing a string to the desk's number
+      # input made GitHub refuse the call, so no reviewer ever started (#917). fromJSON makes it a number.
+      pr_number: ${{ fromJSON(inputs.pr_number) }}
+      allow_fix: ${{ needs.scope.outputs.office == 'true' }}
+    secrets: inherit
+
+  # A changes-requested verdict goes straight to a fix round instead of waiting for the next timer.
+  # Labels set with the workflow token start no workflows, so start the ones that must follow.
+  follow-up:
+    needs: review
+    if: ${{ !cancelled() && needs.review.result != 'skipped' }}
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions: { contents: read, actions: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - run: |
+          for wf in office-revise.yml conflict-check.yml approval-gate.yml; do
+            gh workflow run "$wf" --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not start $wf"
+          done

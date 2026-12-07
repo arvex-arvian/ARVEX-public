@@ -1,0 +1,1 @@
+| "how does the wake word work?", "explain barge-in", "how do you pick a face?" | Explains that part of ARVEX in two or three plain sentences and names the file. "Go deeper" adds the main parts. Reads only the Python files in `arvex/` (never `.env`, `data`, `logs` or the vault), offline and read-only |

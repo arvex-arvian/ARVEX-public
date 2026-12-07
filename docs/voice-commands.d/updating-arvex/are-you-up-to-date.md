@@ -1,0 +1,1 @@
+| "are you up to date?", "how far behind are you?" | "Up to date.", "3 updates behind." or "I can't tell right now." when the server can't be reached. Fetches for up to 3 seconds, then uses the last count if it is under 2 hours old |

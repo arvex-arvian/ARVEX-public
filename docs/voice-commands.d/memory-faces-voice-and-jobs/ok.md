@@ -1,0 +1,1 @@
+| "OK", "dismiss" (only while an alert card is up: within 20 s of it appearing, or an urgent one) | Takes the newest card down, saying nothing. Otherwise "OK" goes to Claude as usual. "I've seen it" also takes down an urgent card and stops its ntfy repeats: "Alert cancelled." |

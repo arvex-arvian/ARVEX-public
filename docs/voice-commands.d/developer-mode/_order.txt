@@ -1,0 +1,8 @@
+changes
+explain
+status
+bug
+feature
+ticket-status
+ticket-kinds
+must-not-trigger

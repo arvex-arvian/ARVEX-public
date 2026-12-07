@@ -1,0 +1,14 @@
+{
+  "passed": {"total_count": 3, "check_runs": [
+    {"name": "lint", "status": "completed", "conclusion": "success"},
+    {"name": "test", "status": "completed", "conclusion": "success"},
+    {"name": "docs", "status": "completed", "conclusion": "skipped"}]},
+  "failed": {"total_count": 3, "check_runs": [
+    {"name": "lint", "status": "completed", "conclusion": "failure"},
+    {"name": "test", "status": "completed", "conclusion": "timed_out"},
+    {"name": "docs", "status": "completed", "conclusion": "success"}]},
+  "running": {"total_count": 2, "check_runs": [
+    {"name": "lint", "status": "completed", "conclusion": "success"},
+    {"name": "test", "status": "in_progress", "conclusion": null}]},
+  "empty": {"total_count": 0, "check_runs": []}
+}

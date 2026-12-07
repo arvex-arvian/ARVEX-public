@@ -1,0 +1,1 @@
+| "how well do you hear me", "accent check result" | Speaks one sentence about the last accent check, for example "Last check on 26 October: small.en got 94 words in 100 right. I'd stay on small.en." With no check yet it says how to run one. Read-only, no call to Claude |

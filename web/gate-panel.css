@@ -1,0 +1,114 @@
+/* The voice gate panel (web/gate-panel.js, #898): the last voices ARVEX ignored. Top right, in the memory page's spot
+   (only one is open at a time), never over the centre of the face. It reuses the memory page's head, button and note
+   styles. Plain DOM, no backdrop-filter, to hold 60 fps. */
+:root {
+  --gate-top: 8vh;
+  --gate-right: 4vw;
+  --gate-width: min(420px, 30vw);
+  --gate-bg: rgba(2, 10, 18, 0.94);       /* = memory panel */
+  --gate-edge: var(--accent);
+  --gate-row: clamp(18px, 1.3vw, 28px);   /* about 25 px on 1080p */
+  --gate-bar-height: 0.4em;
+  --gate-bar-track: rgba(70, 200, 255, 0.10);
+  --gate-bar-fill: rgba(70, 200, 255, 0.7);
+  --gate-tick: #e6fbff;
+  --gate-new-tint: rgba(139, 234, 255, 0.16);
+  --gate-new-hold: 2500ms;                /* keep in step with NEW_HOLD_MS in gate-panel.js */
+  --gate-in: 280ms;
+  --gate-out: 220ms;
+  --gate-shift: 16px;
+}
+
+.gate-panel {
+  position: fixed;
+  top: var(--gate-top);
+  right: var(--gate-right);
+  width: var(--gate-width);
+  z-index: 20;                  /* = memory panel; the list card (26) and confirm card (28) sit on top */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 18px 20px;
+  background: var(--gate-bg);
+  border: 1px solid var(--gate-edge);
+  border-radius: 10px;
+  color: var(--ink);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--gate-out) ease, visibility 0s linear var(--gate-out);
+}
+.gate-panel.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  animation: gate-in var(--gate-in) ease-out;
+  transition: opacity var(--gate-in) ease-out;
+}
+@keyframes gate-in { from { transform: translateX(var(--gate-shift)); } to { transform: translateX(0); } }
+
+.gate-limits, .gate-time, .gate-score {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.gate-limits { margin: 0; font-size: 15px; color: var(--ink-dim); }
+.gate-limits[hidden] { display: none; }
+.gate-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.gate-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: var(--gate-row);
+  line-height: 1.35;
+}
+.gate-row.new { animation: gate-new var(--gate-new-hold) ease-out forwards; }
+@keyframes gate-new { from { background: var(--gate-new-tint); } to { background: transparent; } }
+.gate-time { flex: none; color: var(--ink-dim); }
+.gate-score { flex: none; min-width: 3.2em; text-align: right; }
+.gate-media {
+  flex: none;
+  min-width: 3.6em;
+  padding: 0 0.4em;
+  box-sizing: border-box;
+  border: 1px solid var(--ink-dim);
+  border-radius: 999px;
+  font-size: 0.6em;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.gate-media.off { visibility: hidden; }
+.gate-bar {
+  position: relative;
+  flex: 1;
+  min-width: 2em;
+  height: var(--gate-bar-height);
+  border-radius: 2px;
+  background: var(--gate-bar-track);
+}
+.gate-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--gate-bar-fill);
+  transform-origin: left center;
+  transform: scaleX(var(--score, 0));
+}
+.gate-tick {
+  position: absolute;
+  top: -0.25em;
+  bottom: -0.25em;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--gate-tick);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate-panel, .gate-panel.on { animation: none; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+  .gate-panel.on { transition: opacity 200ms ease; }
+  .gate-row.new { animation: none; background: var(--gate-new-tint); }  /* gate-panel.js takes it off after the hold */
+}

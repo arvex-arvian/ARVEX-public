@@ -1,0 +1,4 @@
+voice-lock-status
+voice-lock-on
+voice-lock-for-everything
+voice-lock-just-for-actions

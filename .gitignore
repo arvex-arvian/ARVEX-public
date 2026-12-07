@@ -1,0 +1,80 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+.venv-*/
+venv/
+build/
+dist/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+permissions.toml
+
+# Screenshots saved by ARVEX (ARVEX_SAVE_SCREENSHOTS)
+screenshots/
+
+# HQ CARDS data with money totals (#1183): built on the PC, never committed
+cards.json
+
+# Logs and runtime data
+*.log
+logs/
+scripts/office-pc/*_state.json
+scripts/office-pc/*_state.json.*
+scripts/office-pc/shrink_restore.claim
+# The short office report's last run, when run from a checkout (#2374)
+scripts/office-pc/daily_report_last.json*
+# The local brain's run log when office_ci_triage.py runs by hand (#2133)
+local-brain.jsonl
+
+# Office scratch area: the niche-scan inbox and worktree (scripts/scratch_checkout.py, #1342)
+.scratch/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local database and other personal data
+data/
+
+# The backup voice files (python -m arvex --download-voice)
+models/
+
+# The Air Control hand model (docs/AIR_CONTROL.md), wherever ARVEX_AIR_CONTROL_MODEL puts it
+*.task
+
+# Voice clone spike: the recording and generated samples never go in git
+prototypes/voice-clone/samples/
+prototypes/voice-clone/*.wav
+data/
+
+# A laptop's own Claude Code settings, like the RC timing hook (scripts/install-rc-keepwarm.ps1, #1121)
+.claude/settings.local.json
+# and the backup the hook merge makes before it changes that file (scripts/rc_hook_settings.py, #1835)
+.claude/settings.local.json.bak
+
+# Python packages downloaded by hand
+*.whl
+
+# A Windows child started without SystemDrive can make this folder in the working folder (G#420)
+%SystemDrive%/
+
+# Promo video gig samples: big, made again with render.py (see the README next to them)
+dilshans-requests/earning/2026-11-12-promo-video-gig/samples/*.mp4
+
+# A test once wrote x/a.db into the repo folder (G#420)
+x/
+
+# Sinhala STT bench clips (#68): Dilshan's own voice and CC BY-SA sets, never committed
+sinhala-bench*/
+scripts/arvex-link/arvex_link.log
+
+# The office local brain usage log (#1100), should OFFICE_LOCAL_BRAIN_LOG ever point into the checkout
+local-brain.jsonl

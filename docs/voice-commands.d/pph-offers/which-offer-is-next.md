@@ -1,0 +1,1 @@
+| "which People Per Hour offer is next?", "what's the next PPH offer?" | The day, its short name, price and delivery time ("Next is Day 3, the Kubernetes offer, at 200 dollars with 5 days' delivery.") |

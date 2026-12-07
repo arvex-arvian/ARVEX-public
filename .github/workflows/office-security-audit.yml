@@ -1,0 +1,150 @@
+# Security audit every second day (#1131): every other morning the free scans (Gitleaks, pip-audit, Bandit and a
+# licence check) run here, with no AI and no cost, and scripts/security_audit.py files a "Security audit <date>"
+# ticket for the office with the results attached. A must-fix also sends one ntfy push (title and link only).
+# The scans run in a read-only job; only the filing job, which runs no dependency code, may write issues.
+# Same scanner versions as security.yml (tests/test_security_audit.py checks they match). See docs/automation.md.
+name: Office security audit
+
+on:
+  schedule:
+    - cron: "0 20 * * *"  # daily, 07:00 Melbourne (06:00 in winter); the gate skips every other day
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print the ticket, file and push nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-security-audit
+  cancel-in-progress: false
+
+env:
+  OFFICE_OWNER: ${{ vars.OFFICE_OWNER || github.repository_owner }}
+
+jobs:
+  # Is today a run day? Counted in days from 16 Nov 2026 (Melbourne date); an off-day ends green. By hand: always runs.
+  gate:
+    if: github.event_name == 'schedule' || github.actor == (vars.OFFICE_OWNER || github.repository_owner) || (github.actor == 'github-actions[bot]' || (github.server_url != 'https://github.com' && contains(fromJSON('["arvex-bot", "gitea-actions"]'), github.actor)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read }
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - id: gate
+        run: python3 scripts/security_audit.py gate
+
+  # Read-only, no secrets. A scan that fails leaves no report, which the filing job shows as "error": every scan
+  # still runs, and the reports are uploaded whatever happened.
+  scan:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    env:
+      GITLEAKS_VERSION: 8.21.2
+      GITLEAKS_SHA256: 5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
+    steps:
+      # The stand-in comes first in every job that runs a scripts/ helper (tests/test_workflows.py); no token is used here.
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Every branch's whole history. No --verbose, so no finding reaches the log; the report keeps only the rule,
+      # file, line and commit (Secret, Match, Line, author and message are dropped before the upload).
+      - name: Gitleaks (values redacted)
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p audit
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --log-opts=--all --report-format json --report-path "$RUNNER_TEMP/gitleaks-raw.json" --exit-code 0
+          python3 -c 'import json, sys; keep = ("RuleID", "File", "StartLine", "Commit"); json.dump([{k: f.get(k) for k in keep} for f in json.load(open(sys.argv[1]))], open(sys.argv[2], "w"))' "$RUNNER_TEMP/gitleaks-raw.json" audit/gitleaks.json
+          rm -f "$RUNNER_TEMP/gitleaks-raw.json"
+      - name: Install the scanners
+        if: ${{ !cancelled() }}
+        run: python -m pip install pip==25.0.1 pip-audit==2.10.1 bandit==1.9.4
+      # One run per lock file, with the same flags as security.yml. A finding exits 1, so "|| true": the report says it.
+      - name: pip-audit (requirements.lock)
+        if: ${{ !cancelled() }}
+        run: pip-audit --disable-pip --require-hashes -r requirements.lock -f json -o audit/pip-audit-requirements.lock.json || true
+      - name: pip-audit (requirements-dev.lock)
+        if: ${{ !cancelled() }}
+        run: pip-audit --disable-pip --require-hashes -r requirements-dev.lock -f json -o audit/pip-audit-requirements-dev.lock.json || true
+      - name: pip-audit (own voice, not locked)
+        if: ${{ !cancelled() }}
+        run: pip-audit -r requirements-own-voice.txt -f json -o audit/pip-audit-requirements-own-voice.txt.json || true
+      - name: Bandit
+        if: ${{ !cancelled() }}
+        # B310 is the backup voice download: a fixed https address, checked by SHA-256 (arvex/tts.py).
+        run: bandit -q -r arvex scripts -ll --skip B310 -f json -o audit/bandit.json || true
+      # Licences from pip's own install report, without installing anything: the Windows-only packages
+      # (pywin32 and others) can't install on this runner. pip checks the lock's markers against this Linux runner
+      # even with --platform, so it reads a copy filtered for Windows, Python 3.12, as on the PC (packaging comes
+      # with pip-audit). The own-voice file is resolved with its dependencies, on Linux, from wheels only, so no
+      # package's build code runs here: if that fails, it shows as error.
+      - name: Licences
+        if: ${{ !cancelled() }}
+        run: |
+          python scripts/security_audit.py windows-lock requirements.lock "$RUNNER_TEMP/requirements-windows.lock" && pip install --dry-run --quiet --ignore-installed --no-deps --prefer-binary --platform win_amd64 --python-version 3.12 --report audit/licences-requirements.lock.json -r "$RUNNER_TEMP/requirements-windows.lock" || true
+          # #2050: eng_to_ipa and jieba ship no wheel, so their licence comes from PyPI's JSON (nothing is built)
+          python scripts/security_audit.py sdists requirements-own-voice.txt "$RUNNER_TEMP/own-voice.txt" "$RUNNER_TEMP/own-voice-sdists.json" && pip install --dry-run --quiet --ignore-installed --only-binary=:all: --report "$RUNNER_TEMP/own-voice.json" -r "$RUNNER_TEMP/own-voice.txt" && python scripts/security_audit.py merge-report "$RUNNER_TEMP/own-voice.json" "$RUNNER_TEMP/own-voice-sdists.json" audit/licences-requirements-own-voice.txt.json || true  # from requirements-own-voice.txt, wheels only
+          pip install --dry-run --quiet --ignore-installed --no-deps --prefer-binary --report audit/licences-requirements-dev.lock.json -r requirements-dev.lock || true
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-audit
+          path: audit/
+          retention-days: 30
+          if-no-files-found: warn
+
+  # Files the ticket (or comments on the open one) and pushes on a must-fix. Runs no dependency code: only our
+  # stdlib script on the reports. Runs even when the scan job failed, so a broken scan shows up as "error".
+  file:
+    needs: [gate, scan]
+    if: always() && needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, issues: write }
+    steps:
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true  # no artifact: the script still files the ticket, with every scan as "error"
+        with:
+          name: security-audit
+          path: audit
+      - name: File the audit ticket
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Optional private ntfy topic, only for a must-fix push. Never printed.
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 scripts/security_audit.py file audit ${{ inputs.dry_run && '--dry-run' || '' }}

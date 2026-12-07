@@ -1,0 +1,118 @@
+<title>HQ Cards Ring</title>
+<style>
+/* Concept: a curved wall of thick glass slabs on a cylinder, seen from a low camera, with floor reflections and fog. Single dark look by choice. */
+:root{--cy:#7fe4ff;--gold:#ffe1a0;--ink:#eefbff;--deep:#020713;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--cy);font-family:"Segoe UI",system-ui,sans-serif}
+#bg{position:fixed;inset:0;background:
+ radial-gradient(ellipse 70% 45% at 50% 62%,rgba(40,120,220,.45),transparent 70%),
+ radial-gradient(ellipse 120% 70% at 50% 110%,#0d3a72 0%,#071a3a 40%,#030a1a 75%,#010409 100%)}
+#floor{position:fixed;left:-50%;right:-50%;top:58%;height:120%;transform:perspective(600px) rotateX(78deg);transform-origin:top;
+ background-image:linear-gradient(rgba(120,200,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.18) 1px,transparent 1px);
+ background-size:80px 80px;mask-image:linear-gradient(rgba(0,0,0,.9),transparent 60%);-webkit-mask-image:linear-gradient(rgba(0,0,0,.9),transparent 60%)}
+#fog{position:fixed;left:0;right:0;top:50%;height:50%;background:linear-gradient(transparent,rgba(110,180,255,.16) 35%,rgba(150,210,255,.10) 70%,transparent);pointer-events:none;z-index:3}
+#tabs{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;gap:6px;z-index:6;font:11px Consolas,monospace;letter-spacing:1px}
+#tabs span{padding:6px 12px;border:1px solid rgba(127,228,255,.22);border-radius:4px;opacity:.65;background:rgba(5,20,40,.5)}
+#tabs span.on{opacity:1;color:#fff;border-color:var(--gold);box-shadow:0 0 14px rgba(255,225,160,.45)}
+#hud{position:fixed;left:16px;top:56px;font:10px/1.8 Consolas,monospace;letter-spacing:1px;opacity:.75;z-index:6}
+#hud b{color:#fff}
+#stage{position:fixed;inset:0;perspective:1100px;perspective-origin:50% 38%;z-index:2}
+#cam{position:absolute;left:50%;top:47%;transform-style:preserve-3d}
+#ring{position:absolute;transform-style:preserve-3d}
+.card{position:absolute;width:240px;height:330px;margin:-165px 0 0 -120px;transform-style:preserve-3d}
+.face{position:absolute;inset:0;padding:18px 20px;border-radius:4px;overflow:hidden;
+ background:linear-gradient(160deg,rgba(170,225,255,.26),rgba(60,140,220,.12) 40%,rgba(8,35,80,.55));
+ border:1px solid rgba(190,235,255,.55);
+ box-shadow:inset 0 0 50px rgba(120,200,255,.18),inset 0 1px 0 rgba(255,255,255,.5),0 0 40px rgba(60,150,255,.35);
+ -webkit-box-reflect:below 14px linear-gradient(transparent 55%,rgba(255,255,255,.22));backface-visibility:hidden}
+.face::before{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.28) 50%,transparent 58%);transform:translateX(var(--sh,-60%));pointer-events:none}
+.edge{position:absolute;top:0;bottom:0;width:var(--th,16px);background:linear-gradient(90deg,rgba(150,215,255,.45),rgba(40,110,200,.25));border:1px solid rgba(190,235,255,.35)}
+.edge.r{right:0;transform-origin:right;transform:rotateY(90deg)}
+.edge.l{left:0;transform-origin:left;transform:rotateY(-90deg)}
+.back{position:absolute;inset:0;transform:translateZ(calc(-1*var(--th,16px))) rotateY(180deg);background:rgba(10,40,90,.6);border:1px solid rgba(190,235,255,.25);border-radius:4px}
+.br{position:absolute;inset:-7px;pointer-events:none;opacity:0;transition:opacity .2s;transform:translateZ(2px);
+ background:
+ linear-gradient(var(--gold),var(--gold)) top left/26px 2px no-repeat,linear-gradient(var(--gold),var(--gold)) top left/2px 26px no-repeat,
+ linear-gradient(var(--gold),var(--gold)) top right/26px 2px no-repeat,linear-gradient(var(--gold),var(--gold)) top right/2px 26px no-repeat,
+ linear-gradient(var(--gold),var(--gold)) bottom left/26px 2px no-repeat,linear-gradient(var(--gold),var(--gold)) bottom left/2px 26px no-repeat,
+ linear-gradient(var(--gold),var(--gold)) bottom right/26px 2px no-repeat,linear-gradient(var(--gold),var(--gold)) bottom right/2px 26px no-repeat;
+ box-shadow:0 0 34px rgba(255,225,160,.55),inset 0 0 26px rgba(255,225,160,.3)}
+.card.sel .br{opacity:1}
+.card.sel .face{border-color:rgba(255,235,190,.8)}
+.tg{font:9px Consolas,monospace;letter-spacing:1px;opacity:.8}
+.st{position:absolute;right:18px;top:18px;font:9px Consolas,monospace;letter-spacing:1px;color:#9ff3ff}
+.ic{margin-top:64px;width:34px;height:34px}
+.face h2{margin:6px 0 4px;font-size:29px;font-weight:700;letter-spacing:.5px;color:var(--ink);text-shadow:0 0 16px rgba(120,220,255,.6)}
+.face p{margin:0;font-size:11px;line-height:1.4;opacity:.8;max-width:190px}
+.tl{position:absolute;left:20px;bottom:104px;font:8px Consolas,monospace;letter-spacing:2px;opacity:.6}
+svg.ch{position:absolute;left:18px;bottom:46px;width:calc(100% - 36px);height:52px}
+.ft{position:absolute;left:20px;right:20px;bottom:14px;display:flex;justify-content:space-between;font:700 15px Consolas,monospace;color:#fff}
+.ft i{font:8px Consolas,monospace;font-style:normal;display:block;opacity:.6;letter-spacing:1px;font-weight:400;color:var(--cy)}
+#ctl{position:fixed;bottom:max(14px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:7}
+#ctl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 32px)}
+#ctl button.on{border-color:var(--gold);color:#fff;box-shadow:0 0 12px rgba(255,225,160,.4)}
+#cap{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:7;font:12px Consolas,monospace;color:#cfeeff;opacity:.85;text-align:center;width:min(90vw,560px)}
+#ctl button{background:rgba(8,35,65,.75);color:var(--cy);border:1px solid rgba(127,228,255,.4);border-radius:6px;padding:8px 16px;font:12px Consolas,monospace;cursor:pointer}
+#ctl button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+<div id="bg"></div><div id="floor"></div>
+<div id="tabs"><span>OVERVIEW</span><span>EARNING</span><span class="on">CARDS</span><span>REPORTS</span></div>
+<div id="hud">HQ<br><b>STATUS</b> OPERATIONAL<br><b>OFFICE</b> 7 ROLES<br><b>DATA</b> PLACEHOLDER</div>
+<div id="stage"><div id="cam"><div id="ring"></div></div></div>
+<div id="fog"></div>
+<div id="ctl"><button id="rp">Replay</button></div>
+<script>
+const MODS=[
+ ["EARNINGS","H-01","ONLINE","Forecast and real income, month by month.","$--","+0.0%","ESTIMATE","TREND","M0,50 L15,44 L30,47 L45,30 L60,34 L80,16 L100,10"],
+ ["VIDEOS","H-02","LIVE","Shorts queue, uploads and checks.","12","3 TODAY","QUEUED","PUBLISHED","M0,40 L15,30 L30,38 L45,20 L60,34 L80,22 L100,26"],
+ ["TICKETS","H-03","LIVE","Open Gitea tickets and PRs.","07","3 PRS","OPEN","CHECKS","M0,48 L12,30 L24,42 L38,14 L52,36 L68,22 L82,40 L100,18"],
+ ["USAGE","H-04","ONLINE","Tokens and model split, saved today.","42%","OPUS","LOAD","MODEL","M0,30 L20,34 L40,22 L60,28 L80,14 L100,18"],
+ ["CALENDAR","H-05","SCHEDULED","Next post and next deadline.","01","22H 18M","TODAY","NEXT","M0,52 L22,52 L22,26 L48,26 L48,40 L100,40"],
+ ["RUNNERS","H-06","ONLINE","Build runners and office jobs.","2","IDLE","UP","JOBS","M0,46 L18,38 L36,42 L56,22 L78,30 L100,14"],
+ ["REPORTS","H-07","SYNC","Daily reports and charts.","09","NEW 1","TOTAL","LATEST","M0,50 L25,18 L50,46 L75,12 L100,36"],
+ ["ACCOUNTS","H-08","ONLINE","YouTube, Instagram, TikTok status.","3","ALL OK","LINKED","ISSUES","M0,32 L8,14 L16,48 L26,8 L36,52 L46,22 L58,44 L70,26 L84,38 L100,30"],
+ ["OFFICE","H-09","READY","Team roles and who is working.","7","ROLES","STAFF","BUSY","M0,40 L20,40 L30,16 L40,52 L55,24 L70,40 L100,40"]
+];
+const ICON='<circle cx="17" cy="17" r="3" fill="#7fe4ff"/><ellipse cx="17" cy="17" rx="14" ry="6" fill="none" stroke="#7fe4ff" stroke-width="1.5"/><ellipse cx="17" cy="17" rx="14" ry="6" transform="rotate(60 17 17)" fill="none" stroke="#7fe4ff" stroke-width="1.5"/><ellipse cx="17" cy="17" rx="14" ry="6" transform="rotate(120 17 17)" fill="none" stroke="#7fe4ff" stroke-width="1.5"/>';
+const ring=document.getElementById('ring'),cam=document.getElementById('cam');
+const cards=MODS.map(m=>{const c=document.createElement('div');c.className='card';
+ c.innerHTML='<div class="back"></div><div class="edge l"></div><div class="edge r"></div><div class="face"><span class="tg">'+m[1]+'</span><span class="st">● '+m[2]+'</span><svg class="ic" viewBox="0 0 34 34">'+ICON+'</svg><h2>'+m[0]+'</h2><p>'+m[3]+'</p><span class="tl">TELEMETRY</span><svg class="ch" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="'+m[8]+'" fill="none" stroke="#5ee8c9" stroke-width="1.6"/></svg><div class="ft"><span><i>'+m[6]+'</i>'+m[4]+'</span><span><i>'+m[7]+'</i>'+m[5]+'</span></div></div><div class="br"></div>';
+ ring.appendChild(c);return c;});
+const N=MODS.length,STEP=26,R=820;           // degrees between slabs, cylinder radius
+const STEPS=6,MOVE=560,HOLD=200,LEAD=1300,END=LEAD+STEPS*(MOVE+HOLD);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tAt(ms){if(reduce)return STEPS;if(ms<LEAD)return 0;const t=ms-LEAD,k=Math.floor(t/(MOVE+HOLD));if(k>=STEPS)return STEPS;
+ const r=Math.min(1,(t-k*(MOVE+HOLD))/MOVE);return k+(r<.5?4*r*r*r:1-Math.pow(-2*r+2,3)/2);}
+let T0=0,raf=0,prev=0,MODE='A';
+const CAP={A:'A: thick glass slabs on a turning ring, like a carousel you stand outside.',B:'B: a curved wall that wraps around you, edges come toward you like a curved monitor.',C:'C: cover flow. Side cards fold back steeply and the front card pops out toward you.'};
+const TH={A:'22px',B:'26px',C:'30px'};
+function setMode(m){MODE=m;document.querySelectorAll('#ctl [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));document.documentElement.style.setProperty('--th',TH[m]);start();}
+function frame(now){const ms=now-T0,t=tAt(ms),v=Math.abs(t-prev);prev=t;
+
+ const drift=Math.sin(now/2600)*3;
+ if(MODE==='A')cam.style.transform='translateZ(-'+(R-120)+'px) rotateX(-10deg) rotateY('+drift+'deg)';
+ else if(MODE==='B')cam.style.transform='translateZ(-520px) translateY(-20px) rotateX(-14deg) rotateY('+drift+'deg)';
+ else cam.style.transform='translateZ(-260px) rotateX(-8deg) rotateY('+(drift*1.5)+'deg)';
+ cards.forEach((c,i)=>{
+  const s=i-(N-1-STEPS)+t-STEPS, as=Math.abs(s), sg=s<0?-1:1;
+  const vis=as<3.4;c.style.display=vis?'block':'none';if(!vis)return;
+  const front=Math.max(0,1-as);let tr;
+  if(MODE==='A'){const a=s*STEP;tr='rotateY('+(-a)+'deg) translateZ('+R+'px) scale('+(1+.12*front)+')';}
+  else if(MODE==='B'){const a=s*30*Math.PI/180,RB=620;
+   tr='translate3d('+(Math.sin(a)*RB)+'px,0,'+((1-Math.cos(a))*RB*.9+front*90)+'px) rotateY('+(-s*30)+'deg) scale('+(1+.1*front)+')';}
+  else{const k=Math.min(1,as),x=sg*(k*280+Math.max(0,as-1)*85),z=front*200-k*160-Math.max(0,as-1)*30;
+   tr='translate3d('+x+'px,0,'+z+'px) rotateY('+(-sg*k*62)+'deg)';}
+  c.style.transform=tr;c.style.zIndex=Math.round(100-as*10);
+  const face=c.querySelector('.face');
+  face.style.opacity=(1-Math.min(1,as/3.4)*.7).toFixed(3);
+  face.style.filter='blur('+Math.min(3,v*40+as*.35).toFixed(2)+'px) brightness('+(1+.25*front).toFixed(2)+')';
+  face.style.setProperty('--sh',(-60+120*((t%1+1)%1))+'%');
+  c.classList.toggle('sel',as<.15&&ms>500);
+ });
+ if(ms>END+4500){start();return;}
+ raf=requestAnimationFrame(frame);}
+function start(){cancelAnimationFrame(raf);prev=0;T0=performance.now();raf=requestAnimationFrame(frame);}
+document.getElementById('rp').onclick=start;
+document.querySelectorAll('#ctl [data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+MODE='A';document.documentElement.style.setProperty('--th','22px');start();
+</script>

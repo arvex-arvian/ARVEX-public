@@ -1,0 +1,6 @@
+## Battery guard (#1655)
+
+- **What it does.** Each Delivery Lead round on DILSHAN (and each `heartbeat.py watch --self-name PRIVATE` run on PRIVATE) reads the battery. Off the charger it pushes "Plug in DILSHAN" once, then again at 50% and 25%. At 15% it puts DILSHAN's runners in light mode (#1617: 3 jobs at once, running jobs finish, no `docker stop`) through `gentle_runner.py`'s non-blocking `drain`/`undrain` (#2289: a detached `gentle_runner.py light`, logged to `runner_mode_async.log`); on PRIVATE it only pushes "pausing needed". Back on the charger it says so once and puts the runners it drained back to full (on a weekday 9am-5pm it waits for 5pm: DILSHAN stays light then). It never undoes a Docker guard pause. The health page shows "Power (DILSHAN)".
+- **Check it.** `python C:\gitea\office-tools\battery_guard.py --name DILSHAN --dry-run` prints the reading and what a round would do, and changes nothing. Its state is `battery_guard_state.json`; `paused_by: "battery"` there means the runners are drained by it.
+- **Turn it off.** Delete `battery_guard.py` from `office-tools` (both callers log "battery guard skipped" and carry on). If `paused_by` was `"battery"`, start the runner tasks by hand. Windows' own power settings (never sleep when plugged in; low battery only notifies) are Dilshan's clicks, listed in #1560.
+

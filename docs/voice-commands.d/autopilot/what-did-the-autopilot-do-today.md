@@ -1,0 +1,1 @@
+| "what did the autopilot do today?" / "autopilot summary" | Today's runs from the log in one line: "Today the autopilot ran 4 jobs: the email check 3 times, 2 reply drafts; the sales check once, no new sales. Failed: the email check once." Jobs not built yet are left out. Counts only, never amounts or names |

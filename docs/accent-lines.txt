@@ -1,0 +1,30 @@
+# Short ARVEX commands to read aloud for the accent check (python -m arvex.accent record).
+# One line each; # starts a comment. Edit freely: old recordings keep the text that was read.
+ARVEX, what time is it
+ARVEX, open Chrome
+ARVEX, close Spotify
+Hey ARVEX, how is the weather in Melbourne
+Remind me to call Dilshan at 7:30 pm
+Set a timer for 25 minutes
+Set an alarm for 6:45 am
+Remind me in 40 minutes to take the washing out
+Message me when the build is done
+File a bug about the face freezing
+Turn on the Hisense TV
+Is Tailscale connected
+What did Arvian say yesterday
+Switch the lights off in the lounge
+Turn the light on
+What does the fox say
+The fur on the cat is soft
+Read the vowel in ship and sheep
+Very well, with the wet weather
+Think about three things
+Put the thin file in the third folder
+What is the best way to beat the heat
+Call the bank at 9:15 tomorrow
+Read my last note
+Add milk and eggs to the shopping list
+Cancel the 10 o'clock timer
+How many emails came in today
+Show me the last 20 lines of the log

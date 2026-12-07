@@ -1,0 +1,114 @@
+/* The call card (web/call-card.js, #1358). It is a .list-card too, so it takes that shell, its --card-* tokens and its
+   slot. Priority there: confirm > call > list. Plain DOM, no backdrop-filter; only opacity and transform animate, and
+   only the one current chip breathes. */
+:root {
+  --call-chip-size: clamp(13px, 0.95vw, 20px);  /* mono, letter-spacing .1em; reads on a TV at ~3 m */
+  --call-chip-pad: 0.25em 0.6em;
+  --call-chip-radius: 4px;
+  --call-chip-edge: rgba(70, 200, 255, 0.35);
+  --call-ok: #4cd58a;          /* Booked; same green as the preview */
+  --call-callback: #f0b04a;    /* Call back needed: outline only */
+  --call-hangup-height: 56px;
+  --call-hangup-size: 20px;
+  --call-note: 16px;
+  --call-pulse: 1.6s;          /* active chip breathes 0.75 -> 1 */
+  --call-pulse-dial: 1.0s;     /* DIALING only */
+  --call-stage: 250ms;         /* chip crossfade + summary/tag fade */
+  --call-goal-lines: 2;
+  --call-lines-max: 6;         /* keep in step with MAX_LINES in call-card.js; portrait 3 */
+}
+
+.list-card.call-card.on { pointer-events: auto; }  /* HANG UP is a real button */
+
+.call-goal {
+  margin: -4px 0 12px;
+  font-size: var(--card-row);
+  line-height: 1.35;
+  color: var(--ink, #d6f6ff);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: var(--call-goal-lines);
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.call-stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.call-chip {
+  padding: var(--call-chip-pad);
+  border: 1px solid var(--call-chip-edge);
+  border-radius: var(--call-chip-radius);
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: var(--call-chip-size);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: var(--ink-dim, #8fb8c4);
+  transition: background-color var(--call-stage) ease, border-color var(--call-stage) ease,
+    color var(--call-stage) ease, opacity var(--call-stage) ease;
+}
+.call-chip.done { opacity: var(--card-done-opacity); }
+.call-chip.on { opacity: 1; color: var(--bg, #02060c); background: var(--accent, #46c8ff); border-color: var(--accent, #46c8ff); }
+.call-chip.on[data-stage="booked"] { background: var(--call-ok); border-color: var(--call-ok); }
+.call-chip.live { animation: call-breathe var(--call-pulse) ease-in-out infinite alternate; }
+.call-chip.live[data-stage="dialing"] { animation-duration: var(--call-pulse-dial); }
+@keyframes call-breathe { from { opacity: 0.75; } to { opacity: 1; } }
+
+.call-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.call-summary { flex: 1; min-width: 0; font-size: var(--card-row); line-height: 1.35; color: var(--card-ink); overflow-wrap: anywhere; }
+.call-tag {
+  flex: none;
+  padding: 0.2em 0.7em;
+  border: 2px solid var(--call-ok);
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.call-tag.booked { background: var(--call-ok); color: var(--bg, #02060c); }
+.call-tag.call_back_needed { border-color: var(--call-callback); color: var(--call-callback); background: transparent; }
+
+.call-lines { margin-top: 10px; }
+.call-line { display: flex; gap: 0.6em; margin-top: 4px; font-size: var(--card-row); line-height: 1.35; }
+.call-line-label {
+  flex: none;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 0.7em;
+  letter-spacing: 0.1em;
+  line-height: 1.9;
+  color: var(--accent, #46c8ff);
+}
+.call-line-text { flex: 1; min-width: 0; color: var(--ink, #d6f6ff); overflow-wrap: anywhere; }
+
+.call-foot.fade, .call-lines.fade { animation: call-fade var(--call-stage) ease-out; }
+@keyframes call-fade { from { opacity: 0; } }
+
+.call-hangup {
+  display: block;
+  width: 100%;
+  min-height: var(--call-hangup-height);
+  margin-top: 16px;
+  border: 2px solid var(--danger, #ff6b6b);
+  border-radius: 8px;
+  background: var(--card-bg);
+  color: var(--danger, #ff6b6b);
+  font: inherit;
+  font-size: var(--call-hangup-size);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+}
+.call-hangup:hover:not(:disabled), .call-hangup:focus-visible { background: var(--danger, #ff6b6b); color: var(--bg, #02060c); }
+.call-hangup:focus-visible { outline: 2px solid var(--card-ink); outline-offset: 2px; }
+.call-hangup:disabled { opacity: 0.55; cursor: default; }
+.call-note { margin: 8px 0 0; font-size: var(--call-note); color: var(--ink-dim, #8fb8c4); }
+
+.call-card [hidden] { display: none; }
+
+/* One slot: the call card hides the list card, and the confirm card hides both (list-card.css does the list card). */
+body.calling .list-card:not(.call-card),
+body.confirming .call-card { opacity: 0; visibility: hidden; pointer-events: none; transition: none; animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .call-chip { transition: opacity 200ms ease; }
+  .call-chip.live { animation: none; }
+  .call-foot.fade, .call-lines.fade { animation: none; }
+}

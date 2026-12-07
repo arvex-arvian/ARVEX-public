@@ -1,0 +1,1 @@
+| "forget today's log", "delete the log for Monday", "clear yesterday's log" | Deletes that day from the daily log. Also deletes the training set in `data\training` if it holds that day (rebuild with `python -m arvex.training_set`) |

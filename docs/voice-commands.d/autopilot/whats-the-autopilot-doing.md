@@ -1,0 +1,1 @@
+| "what's the autopilot doing?" / "what's next on the autopilot?" | The running job or "Nothing right now", the next job and its time, any paused jobs, and each job's last result ("Last results: the email check, 2 reply drafts; the sales check, no new sales.") |

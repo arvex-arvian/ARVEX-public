@@ -1,0 +1,1 @@
+| "how do I set up Siri?", "set up Siri", "Siri shortcut" | ARVEX says the three steps, with no call to Claude: pair your phone, open the ARVEX Shortcut link in the iPhone guide, paste your token when it asks. With `ARVEX_PHONE` off it says phone access is off and how to turn it on |

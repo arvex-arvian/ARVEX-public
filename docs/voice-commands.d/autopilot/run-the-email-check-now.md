@@ -1,0 +1,1 @@
+| "run the email check now" / "run the sales check now" / "run the gig check now" / "run the Apify check now" | Runs that job once, right away, even with the autopilot off: "Running the email check now. I'll tell you when it's done." Then one note with its result. If it can't: "I can't while tools are paused.", "I can't yet, the Short is running. One autopilot job at a time." |

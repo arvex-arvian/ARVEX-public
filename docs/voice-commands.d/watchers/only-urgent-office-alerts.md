@@ -1,0 +1,1 @@
+| "only urgent office alerts" / "office alerts urgent only" | Office alerts only when the office stops or a runner goes offline. "Your request is ready" waits until alerts are on for everything again |

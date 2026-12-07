@@ -1,0 +1,1 @@
+| "stop telling me about Claude Code", "turn Claude Code alerts on" | Turns the Claude Code watcher off or back on (kept after a restart). ARVEX says "Okay, I won't tell you about Claude Code." or "Claude Code alerts are on." With it on, ARVEX tells you when a Claude Code job finishes or needs an answer (docs/CLAUDE_CODE_HOOKS.md) |

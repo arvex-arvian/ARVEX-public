@@ -1,0 +1,28 @@
+{
+  "name": "Byte",
+  "slug": "byte",
+  "niche": "One cyber safety tip a video for everyday people in Australia",
+  "voice": "William",
+  "voices": [
+    {"name": "William", "id": "en-AU-WilliamNeural"},
+    {"name": "Natasha", "id": "en-AU-NatashaNeural"},
+    {"name": "Mitchell", "id": "en-NZ-MitchellNeural"},
+    {"name": "Connor", "id": "en-IE-ConnorNeural"}
+  ],
+  "format": "Byte's safety check",
+  "counter_label": "THREATS BLOCKED",
+  "counter_start": 6,
+  "end_line": "That's Byte's safety check. Follow for the next one.",
+  "poses": ["wave", "point", "think", "shocked", "thumbs up", "shield up"],
+  "default_pose": "point",
+  "end_pose": "shield up",
+  "source_domains": ["cyber.gov.au", "scamwatch.gov.au", "esafety.gov.au", "haveibeenpwned.com"],
+  "hashtags": ["#cybersecurity", "#onlinesafety", "#techtips", "#australia", "#aicharacter"],
+  "past_hooks": [
+    "Your password is too short.",
+    "Your password alone isn't enough.",
+    "Got a text about a parcel?",
+    "That update button is a lock.",
+    "Has your email been in a leak?"
+  ]
+}

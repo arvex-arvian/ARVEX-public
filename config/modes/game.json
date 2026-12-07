@@ -1,0 +1,13 @@
+{
+  "name": "game",
+  "on": ["game mode", "game mode on", "ps5 mode", "ps 5 mode", "ps five mode", "ps5 mode on"],
+  "off": ["game mode off", "ps5 mode off", "ps 5 mode off", "ps five mode off", "end game mode",
+          "normal screens", "back to normal screens", "go back to normal screens"],
+  "keep_screens": ["BOT"],
+  "desk_on": "m2",
+  "desk_off": null,
+  "say_on": "Game mode on.",
+  "say_off": "Game mode off.",
+  "say_already_off": "Game mode is already off.",
+  "both_pcs": true
+}

@@ -1,0 +1,101 @@
+# Approval gate: a PR can merge only after the approver role says
+# "VERDICT: APPROVE" on its own line in a comment whose "Reviewed: <sha>" line
+# names the PR's current head commit. Make the "Approval gate" status a
+# required check on main (Settings > Rules) so GitHub enforces it.
+#
+# The approver posts its verdict as github-actions[bot]. Comments made with the
+# workflow token can't trigger workflows, so the gate re-checks whenever a PR
+# changes and whenever one of the review workflows finishes.
+#
+# pull_request_target runs this file from main, so a PR can't edit the gate to
+# pass itself. It never checks out PR code, which keeps that trigger safe.
+name: Approval gate
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+  workflow_run:
+    workflows: [PR review, Role on label, Office pipeline, Claude on mention, Office revise]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  # Gitea has no "statuses" permission: posting a commit status needs write on the repo's code there (a read token
+  # got HTTP 403 on every status, #1254). The job checks out only the default branch's scripts, never PR code.
+  contents: write
+  issues: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  gate:
+    # A watched workflow that was skipped posted no verdict, so there is nothing new to gate. Most of
+    # them are "Role on label", "Office pipeline" and "Claude on mention" runs for issue labels and
+    # comments, which skip at once; each one used to start a gate run (#540). A cancelled run is still
+    # gated: it may have posted a verdict before it stopped.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'skipped'
+    # Two kinds of queue (#1658). A PR event queues per PR and gates only that PR, so only a newer run for the
+    # same PR replaces its queued run; a shared queue cancelled other PRs' runs and left their job context red.
+    # The sweeps (workflow_run, workflow_dispatch) share one queue and gate every open PR, so at most one runs
+    # and one waits, and a cancelled sweep's job context lands on main, not on a PR head. A running run is never
+    # cancelled, so none stops between reading comments and posting. A sweep and a PR run can still overlap on
+    # one PR; the next run for it corrects the status. The queue is on the job, so a run skipped by the line
+    # above never pushes a real queued run out.
+    concurrency:
+      group: ${{ github.event_name == 'pull_request_target' && format('approval-gate-{0}', github.event.pull_request.number) || 'approval-gate-sweep' }}
+      cancel-in-progress: false
+    # The fast lane (#1328): OFFICE_FAST_RUNNER names its runner label; unset, this is ubuntu-latest as before.
+    runs-on: ${{ vars.OFFICE_FAST_RUNNER || 'ubuntu-latest' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - name: Set the Approval gate status
+        run: |
+          set -euo pipefail
+          # A PR event gates its own PR (#1658); a sweep gates every open PR.
+          if [ -n "${PR:-}" ]; then
+            prs=$PR
+          else
+            prs=$(gh pr list --repo "$REPO" --state open --limit 200 --json number -q '.[].number')
+          fi
+          gate_pr() {
+            local pr=$1 head body verdict state desc
+            # set -e is off inside a function called with ||, so check each step.
+            head=$(gh pr view "$pr" --repo "$REPO" --json headRefOid -q .headRefOid) && [ -n "$head" ] || return 1
+            # Only the latest approver verdict that names the current head commit counts.
+            gh api --paginate "repos/$REPO/issues/$pr/comments" > comments.json || return 1
+            body=$(jq -rs --arg head "$head" '
+              (add // [])
+              | map(select((.user.login | IN(env.OFFICE_BOTS // "github-actions[bot]" | split(",")[]))
+                           and (.body | startswith("### approver"))
+                           and (.body | split("\n") | map(sub("\\s+$"; "")) | index("Reviewed: " + $head))))
+              | last | .body // ""' comments.json) || return 1
+            # The last line that starts with "VERDICT:" decides, so a quoted example can't approve.
+            verdict=$(tr -d '\r' <<<"$body" | grep -E '^VERDICT:' | tail -n 1 | sed 's/[[:space:]]*$//' || true)
+            if [ -z "$body" ]; then
+              state=pending; desc="Waiting for the approver to review this commit"
+            # APPROVE alone or followed by a space, punctuation or a dash ("APPROVE." counts), never
+            # APPROVED, APPROVE-WITH-CHANGES or APPROVE/..., and never a line that also says CHANGES REQUESTED.
+            elif grep -qxE 'VERDICT: APPROVE([ .,:;!].*|—.*)?' <<<"$verdict" && ! grep -q 'CHANGES REQUESTED' <<<"$verdict"; then
+              state=success; desc="Approved by the approver role"
+            else
+              state=failure; desc="Approver requested changes"
+            fi
+            echo "PR #$pr ($head): $state - $desc"
+            gh api "repos/$REPO/statuses/$head" -f state="$state" -f context="Approval gate" \
+              -f description="$desc" -f target_url="https://github.com/$REPO/pull/$pr" > /dev/null
+          }
+          failed=0
+          for pr in $prs; do
+            # One PR failing (API error) must not leave the others with stale statuses.
+            gate_pr "$pr" || { echo "::warning::Could not update the gate for PR #$pr"; failed=1; }
+          done
+          exit $failed

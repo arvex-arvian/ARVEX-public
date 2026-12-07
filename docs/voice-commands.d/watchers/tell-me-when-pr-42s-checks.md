@@ -1,0 +1,1 @@
+| "tell me when PR 42's checks finish" / "...checks are done" / "...CI finishes" | Checks every minute whether every check on the PR's latest push has finished, then says "PR 42's checks passed." or "PR 42's checks failed: two of seven failed." A new push is followed. Needs `GITHUB_TOKEN` and `ARVEX_GITHUB_REPO`; read-only |

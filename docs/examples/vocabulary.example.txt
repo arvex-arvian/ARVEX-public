@@ -1,0 +1,4 @@
+# Words ARVEX should expect, one per line. Copy to data\vocabulary.txt, or just say
+# "ARVEX, remember the word Kottawa". ARVEX, Arvian, Dilshan, Melbourne and Hisense are built in.
+Kottawa
+Wattala

@@ -1,0 +1,51 @@
+# Creates the labels the office uses. Runs once when this file lands on main,
+# and can be re-run from the Actions tab.
+name: Office labels
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/labels.yml, .claude/agents/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  labels:
+    # OFFICE_LIGHT_RUNNER names the runner label for small jobs (the free Oracle runners); unset, ubuntu-latest.
+    runs-on: ${{ vars.OFFICE_LIGHT_RUNNER || 'ubuntu-latest' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      # On Gitea: the gh stand-in and the office's bot logins, from the default branch (docs/gitea.md).
+      - if: github.server_url != 'https://github.com'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ github.event.repository.default_branch }}", path: .office-gh, sparse-checkout: scripts, persist-credentials: false }
+      - if: github.server_url != 'https://github.com'
+        run: bash .office-gh/scripts/gitea/use-gh.sh && rm -rf .office-gh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: .claude/agents }
+      - run: |
+          gh label create office --repo "$REPO" --color 5319e7 --force \
+            --description "Send this issue through the whole office pipeline"
+          gh label create ready-to-merge --repo "$REPO" --color 0e8a16 --force --description "Approver says APPROVE"
+          gh label create changes-requested --repo "$REPO" --color d93f0b --force --description "Approver says CHANGES REQUESTED"
+          gh label create in-progress --repo "$REPO" --color 1d76db --force --description "A developer slot is building this now"
+          gh label create in-review --repo "$REPO" --color fbca04 --force --description "PR is up; waiting for review or merge"
+          gh label create needs-info --repo "$REPO" --color d876e3 --force --description "The product manager asked questions"
+          gh label create office-failed --repo "$REPO" --color b60205 --force --description "The office run failed"
+          gh label create office-retried --repo "$REPO" --color e99695 --force --description "Already retried once"
+          gh label create office-queue --repo "$REPO" --color c2e0c6 --force --description "Let the manager start this ticket"
+          gh label create idea --repo "$REPO" --color fef2c0 --force --description "Proposed by the office; built on its own when OFFICE_BUILD_IDEAS is on"
+          gh label create bug --repo "$REPO" --color d73a4a --force --description "Something is broken"
+          gh label create feature --repo "$REPO" --color a2eeef --force --description "A new feature or improvement"
+          gh label create office-quiet-off --repo "$REPO" --color 0e8a16 --force --description "Dilshan opens an issue with this to skip today's quiet hours"
+          gh label create opus --repo "$REPO" --color 5319e7 --force --description "Main feature or hard work: planned, built and fixed on the strong model"
+          gh label create merge-conflict --repo "$REPO" --color b60205 --force --description "This PR conflicts with main and needs updating"
+          for f in .claude/agents/*.md; do
+            role=$(basename "$f" .md)
+            gh label create "role: $role" --repo "$REPO" --color c5def5 --force --description "Hand this to the $role"
+          done

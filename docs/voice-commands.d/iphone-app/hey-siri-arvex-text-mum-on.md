@@ -1,0 +1,1 @@
+| "Hey Siri, ARVEX, text Mum on my way", "...WhatsApp Sam running late", "...remind me to call the bank at 5", "...set an alarm for 7", "...open Maps" | Siri's Shortcut asks ARVEX and your iPhone does the job. A text or call is read back and sent only after you run the Shortcut again and say "yes" within 60 seconds. Recipe in [IPHONE.md](IPHONE.md) |

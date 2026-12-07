@@ -1,0 +1,173 @@
+/* The keys, the toast, the sound button, captions, the HUD fade, the memory page and the capture flash (moved out of style.css, #1780). */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: rgba(160, 220, 245, 0.35);
+}
+kbd {
+  font-family: var(--mono);
+  padding: 1px 6px;
+  border: 1px solid rgba(160, 220, 245, 0.3);
+  border-radius: 4px;
+}
+
+.toast {
+  position: fixed;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: var(--toast-width);
+  padding: 10px 18px;
+  font-size: var(--toast-size);
+  color: #ffd9d9;
+  background: rgba(60, 10, 14, 0.75);
+  border: 1px solid rgba(255, 107, 107, 0.6);
+  border-radius: 8px;
+}
+
+.activate {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 16vh;
+  gap: 10px;
+  border: 0;
+  color: var(--ink);
+  background: rgba(2, 6, 12, 0.35);
+  cursor: pointer;
+  font-family: var(--font);
+}
+.activate[hidden] { display: none; }
+.activate-title { font-size: 26px; font-weight: 300; letter-spacing: 0.3em; text-transform: uppercase; }
+.activate-sub { font-family: var(--mono); font-size: 12px; letter-spacing: 0.25em; color: var(--ink-dim); }
+
+/* Big centred captions from the reference reel: "Opening humanoid view" and "Go ahead". */
+.caption {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 65%;
+  text-align: center;
+  pointer-events: none;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 450ms ease, transform 450ms ease;
+  text-shadow: 0 0 22px rgba(70, 200, 255, 0.7), 0 0 4px rgba(2, 6, 12, 0.9);
+}
+.caption.show { opacity: 1; transform: none; }
+.caption.go {
+  font-size: var(--caption-go);
+  font-weight: 200;
+  letter-spacing: 0.14em;
+  color: #e6fbff;
+  text-shadow: 0 0 26px var(--accent-listen), 0 0 60px rgba(70, 200, 255, 0.45);
+}
+
+@media (max-aspect-ratio: 3/4) {
+  .caption { top: 60%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caption { transition: opacity 300ms; transform: none; }
+}
+
+@media (max-width: 640px) {
+  .keys { display: none; }
+}
+
+/* The HUD stays out of the way until the mouse moves or a key is pressed (see app.js). */
+/* The top HUD's parts fade one by one, so a pinned clock ("pin the clock" or K) can stay. */
+.brand, .meta > *, .status, .keys { transition: opacity 600ms ease; }
+body:not(.hud-awake):not(.hud-pinned) .brand,
+body:not(.hud-awake):not(.hud-pinned) .meta > :not(.clock),
+body:not(.hud-awake):not(.hud-pinned):not([data-clock="on"]) .clock,
+body:not(.hud-awake):not(.hud-pinned) .status,
+body:not(.hud-awake):not(.hud-pinned) .keys { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .brand, .meta > *, .status, .keys { transition: none; }
+}
+
+/* Memory page: an overlay opened by "Show my memories" or M, closed by "Close that" or Esc. */
+.memory-panel {
+  position: fixed;
+  top: 8vh;
+  bottom: 8vh;
+  right: 4vw;
+  width: min(560px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  background: rgba(2, 10, 18, 0.94);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  color: var(--ink);
+  user-select: text;
+  z-index: 20;
+}
+.memory-panel[hidden] { display: none; }
+.memory-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.memory-head h2 { margin: 0; font-size: 20px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; }
+.memory-list { margin: 0; padding: 0; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.memory-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; font-size: 18px; border: 1px solid rgba(160, 220, 245, 0.3); border-radius: 8px;
+}
+.memory-empty, .memory-note { margin: 0; font-size: 15px; color: var(--ink-dim); }
+.memory-btn {
+  font: inherit; font-size: 16px; padding: 8px 14px; color: var(--ink); background: transparent;
+  border: 1px solid var(--accent); border-radius: 6px; cursor: pointer;
+}
+.memory-btn:hover, .memory-btn:focus-visible { background: var(--accent); color: var(--bg); outline: 2px solid var(--ink); }
+.memory-tabs { display: flex; gap: 8px; }
+.memory-tabs .memory-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+#memory-facts-view, #memory-log-view { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+#memory-facts-view[hidden], #memory-log-view[hidden] { display: none; }
+.daylog-list li { flex-direction: column; align-items: stretch; gap: 2px; }
+.daylog-list li > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.daylog-when { font-size: 14px; color: var(--ink-dim); }
+.memory-btn.danger { border-color: var(--danger); }
+.memory-btn.danger:hover, .memory-btn.danger:focus-visible { background: var(--danger); color: var(--bg); }
+
+.capture-flash {
+  position: fixed;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: clamp(18px, 1.6vw, 28px);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  background: rgba(2, 10, 18, 0.85);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  z-index: 25;
+  animation: capture-flash 1.2s ease-out;
+  pointer-events: none;
+}
+.capture-flash[hidden] { display: none; }
+.capture-flash::before { content: ""; width: 0.9em; height: 0.6em; border: 2px solid var(--accent); border-radius: 2px; }
+.capture-flash[data-source="camera"] { border-color: var(--capture-cam); }
+.capture-flash[data-source="camera"]::before {
+  width: 0.6em; height: 0.6em; border: 0; border-radius: 50%;
+  background: var(--capture-cam); box-shadow: 0 0 10px var(--capture-cam);
+  animation: capture-dot 500ms ease-in-out 2;
+}
+@keyframes capture-dot { 50% { transform: scale(1.25); opacity: 0.6; } }
+@keyframes capture-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) {
+  .capture-flash { animation: none; }
+  .capture-flash[data-source="camera"]::before { animation: none; }
+}

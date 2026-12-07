@@ -1,0 +1,25 @@
+| `ANTHROPIC_API_KEY` | (required) | Your key from console.anthropic.com |
+| `ARVEX_MODEL` | `claude-sonnet-5-5` | Claude model. Sonnet answers fastest; `claude-opus-5-5` thinks harder but replies more slowly and uses more credit |
+| `ARVEX_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh`, `max`. Higher thinks harder but answers more slowly. An empty value means `low` |
+| `ARVEX_LANGUAGE` | `en` | `en`, `si` or `auto`: the language ARVEX starts in (#67). A choice said by voice ("speak Sinhala") is saved in `data\language.json` and beats this. Any other value means `en`, with a warning in the log. Only the setting exists so far; ARVEX still hears and speaks English |
+| `ARVEX_USER_NAME` | `Dilshan` | Who ARVEX is talking to |
+| `ARVEX_MAX_HISTORY_TURNS` | `40` | Exchanges remembered in the current session |
+| `ARVEX_MEMORY_ENABLED` | `true` | Remember facts you ask it to keep, between sessions. `false` turns memory off |
+| `ARVEX_DB_PATH` | (blank) | Where memory is kept. Blank means `data\arvex.db` in the ARVEX folder |
+| `ARVEX_MEMORY_BUDGET_CHARS` | `600` | Most characters of remembered facts sent to Claude with each question (0 to 2000) |
+| `ARVEX_MEMORY_EMBED_MODEL` | (empty, off) | An embedding model in this PC's Ollama, such as `nomic-embed-text`: memory then also finds a fact by what it means ("what's my wife's name?" finds "Priya is married to me"), all on this PC. ARVEX never downloads it: run `ollama pull <model>` yourself. Any trouble or a slow answer falls back to matching words |
+| `ARVEX_MEMORY_EMBED_URL` | `http://127.0.0.1:11434` | Where that Ollama answers. This PC only: `http://` with `127.0.0.1`, `localhost` or `[::1]`, never through a proxy |
+| `ARVEX_SUMMARIES_ENABLED` | `true` | Short notes of past chats, so ARVEX can pick up where you left off. `false` writes and reads no notes. Say "stop keeping notes of our chats" or "forget our past conversations" by voice |
+| `ARVEX_SUMMARY_BUDGET_CHARS` | `500` | Most characters of those notes sent to Claude with each question (0 to 2000) |
+| `ARVEX_SUMMARY_IDLE_MINUTES` | `30` | Minutes of quiet after which a chat counts as over and is noted (1 to 1440) |
+| `ARVEX_SUMMARY_MODEL` | `claude-haiku-5-5` | Claude model that writes the notes. A small, cheap model is enough |
+| `ARVEX_DAILY_LOG_DAYS` | `90` | Days the daily log keeps each chat before deleting it (1 to 3650). The log itself is off until you say "start keeping a daily log" and answer yes; there is no setting that turns it on |
+| `ARVEX_COMMAND_ROUTER` | `on` | Understands loose wordings of commands (#926): "kill the monitors" turns the screens off like "turn off all screens". A local fuzzy match runs first (a few ms, nothing leaves the PC). Only when it's unsure and the words look like a short command (not a question), `ARVEX_ROUTER_MODEL` gets the words plus the command names and descriptions, never history or memory, with a 0.4 s cap; on a timeout, an error or a weak guess the words go to Claude as usual. Commands still ask and voice lock still applies as for the exact phrase. `off` turns both passes off. "Stop guessing commands" / "guess my commands again" turns only the Claude guess off or on and is remembered in `data/command_router.json` (delete it to go back to on). The log keeps the command name, pass, confidence and time, never your words |
+| `ARVEX_ROUTER_MODEL` | `claude-haiku-5-5` | Claude model for the command router's guess. About $0.0001 a guess (about 700 tokens in, 40 out), counted toward `ARVEX_CLAUDE_MONTHLY_CAP_USD`; skipped once the cap is reached |
+| `ARVEX_CALL_SCRIPT_MODEL` | `claude-sonnet-5-5` | Claude model that writes the short script read back before a phone call. Gets the name, goal and limits, never the number. Counts toward `ARVEX_CLAUDE_MONTHLY_CAP_USD` |
+| `ARVEX_VOICE_DIR` | `data\voice` | Where your voiceprint is kept (and ARVEX's own, under `arvex\`). Git-ignored, never leaves this PC |
+| `ARVEX_MAX_TOOL_CALLS` | `8` | Most tool uses in one answer (0 to 20) |
+| `ARVEX_TOOLS_ENABLED` | unset | Which tools ARVEX may use. Unset means all; a comma list (for example `get_weather,set_timer`) means only those; empty means none. See [abilities.md](abilities.md) |
+| `ARVEX_PERMISSIONS_FILE` | `permissions.toml` | Optional file in the ARVEX folder that raises a tool's tier (copy `permissions.toml.example`). A missing file is fine |
+| `ARVEX_TOOL_FILLER_DELAY` | `0.5` | Seconds a tool may run before ARVEX says "One moment." Never said over a confirmation question. `1.0` was the old default |
+| `ARVEX_TOOL_SET` | `core` | `core` sends the everyday tools (controls, memory, weather, the screen and camera, timers, reminders, apps, the PC, the clipboard) in full and names the rest in one `more_tools` lookup that loads them for that turn only, so Claude reads a smaller prompt before its first word. Clear chat turns (only a greeting or thanks) are one call with no tools. `all` sends every tool in full on every turn and turns the chat-turn shortcut off, as before #1962 |

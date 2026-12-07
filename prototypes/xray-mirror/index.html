@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-ray mirror</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #02060c; color: #cfe8ff; font: 15px system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #bar { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 12px; align-items: center; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #3a6a90; background: #0b1a28;
+    color: inherit; }
+  button[disabled] { opacity: 0.5; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="bar">
+  <!-- The camera starts only from this button, and its frames stay in the browser. Not wired yet (#1931). -->
+  <button id="camera" disabled title="Comes with the camera step">Start camera</button>
+  <span id="status">Test points (no camera)</span>
+</div>
+<script src="xray.js"></script>
+<script src="xray-draw.js"></script>
+<script src="test-points.js"></script>
+<script>
+  "use strict";
+  const canvas = document.getElementById("view");
+  function draw() {
+    const w = canvas.width = innerWidth, h = canvas.height = innerHeight;
+    const drew = xrayDraw.drawScene(canvas.getContext("2d"), xrayTestScene, w, h);
+    canvas.dataset.bones = String(drew.bones);
+    canvas.dataset.skull = String(drew.skull);
+  }
+  addEventListener("resize", draw);
+  draw();
+</script>
+</body>
+</html>

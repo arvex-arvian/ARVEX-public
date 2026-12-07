@@ -1,0 +1,1 @@
+| "find the lights", "where are the lights", "lights status", "check the lights" | Checks each controller by its MAC (zones with a `mac`) and finds one that moved: "All your lights are where they should be." or which ones moved, are missing, or have another device on their address. A scene after a move just plays |

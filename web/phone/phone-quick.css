@@ -1,0 +1,59 @@
+/* Quick actions (#115): the phone asks, the PC decides. Same sheet as the Dashboard. */
+:root {
+  --q-tile-h: 88px; --q-row-h: 48px; --q-gap: 12px; --q-radius: 16px;
+  --q-ok: #4dffa6;
+  --q-lock: var(--accent-think);
+  --q-expiry: rgba(70, 200, 255, 0.6);
+  --q-sheet-in: 260ms; --q-fade: 200ms; --q-pulse: 1200ms;
+}
+.sheet-buttons { display: flex; justify-content: center; gap: 8px; }
+.sheet-buttons .dash-open { margin: 0 0 6px; }
+.quick { animation: quick-in var(--q-sheet-in) ease-out; }
+@keyframes quick-in { from { transform: translateY(100%); } to { transform: none; } }
+.quick-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.quick-body[data-view="grid"] { display: grid; grid-template-columns: 1fr 1fr; gap: var(--q-gap); align-content: end; }
+.quick-tile {
+  min-height: var(--q-tile-h); border-radius: var(--q-radius); background: var(--glass); color: var(--ink);
+  border: 1px solid rgba(70, 200, 255, 0.4); font: 600 15px var(--font); transition: border-color var(--q-fade), opacity var(--q-fade);
+}
+.quick-tile.quick-lock { grid-column: 1 / -1; border-color: var(--q-lock); }
+.quick-tile:disabled, .quick-row:disabled, .quick-ask:disabled { opacity: 0.4; }
+.quick-back { margin: 0 0 8px; }
+.quick-hint { color: var(--ink-dim); font-size: 13px; margin: 4px 0 8px; }
+.quick-filter, .quick-task {
+  width: 100%; box-sizing: border-box; font: 16px var(--font); color: var(--ink); background: var(--glass);
+  border: 1px solid rgba(70, 200, 255, 0.4); border-radius: 12px; padding: 10px; margin: 0 0 8px;
+}
+.quick-task { min-height: 120px; resize: vertical; }
+.quick-count { text-align: right; font-size: 12px; color: var(--ink-dim); margin: 0 0 8px; }
+.quick-count.near { color: var(--accent-think); }
+.quick-list { list-style: none; margin: 0; padding: 0; }
+.quick-list .empty { color: var(--ink-dim); padding: 12px 0; }
+.quick-row {
+  display: block; width: 100%; min-height: var(--q-row-h); text-align: left; font: 15px var(--font); color: var(--ink);
+  background: none; border: 0; border-bottom: 1px solid rgba(70, 200, 255, 0.12); padding: 0 4px;
+}
+.quick-ask {
+  display: block; width: 100%; min-height: 48px; font: 600 15px var(--font); color: #02101c; background: var(--accent);
+  border: 0; border-radius: 14px;
+}
+.quick-shot {
+  display: block; width: 100%; border-radius: 12px; border: 1px solid var(--accent);
+  -webkit-touch-callout: none; user-select: none;
+}
+.quick-shot.full { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 6; border: 0; border-radius: 0; }
+.quick-expiry { height: 3px; margin-top: 6px; background: var(--q-expiry); transform-origin: left; animation: quick-expiry 60s linear forwards; }
+@keyframes quick-expiry { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.quick-strip { text-align: center; font-size: 15px; min-height: 1.3em; margin: 0 0 6px; transition: color var(--q-fade); }
+.quick-strip[data-state="sending"] { color: var(--accent); }
+.quick-strip[data-state="waiting"], .quick-strip[data-state="paused"] { color: var(--accent-think); font-weight: 600; }
+.quick-strip[data-state="done"] { color: var(--q-ok); }
+.quick-strip[data-state="refused"] { color: var(--danger); }
+.quick-strip[data-state="note"] { color: var(--ink-dim); }
+@media (prefers-reduced-motion: reduce) {
+  .quick { animation: none; }
+  .quick-expiry { animation: none; }
+}
+
+/* The Dashboard's "Report a problem" (#2167): a full touch target, kept clear of the big Stop above it. */
+#dash-report { margin-top: 12px; min-height: 44px; }

@@ -1,0 +1,1 @@
+| "open YouTube on the TV", "put Netflix on the telly" | Opens the app on the TV: "Opening YouTube on the TV." Only YouTube and Netflix; anything else gets "I can only open YouTube or Netflix on the TV." If the app isn't installed: "That app isn't on the TV." |

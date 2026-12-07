@@ -1,0 +1,13 @@
+{
+  "name": "wake",
+  "phrases": ["wake scene", "lights to wake", "play the wake scene"],
+  "loop": false,
+  "max_seconds": 30,
+  "desk": null,
+  "steps": [
+    {"zones": {"all": {"on": true, "bri": 90, "fx": 0, "col": [[0, 40, 255]]}}, "hold": 1.5},
+    {"zones": {"all": {"on": true, "bri": 255, "fx": 0, "col": [[0, 200, 255]]}}, "hold": 3},
+    {"zones": {"all": {"on": true, "bri": 255, "fx": 0, "col": [[0, 90, 255]]}}, "hold": 3},
+    {"zones": {"all": {"on": true, "bri": 220, "fx": 0, "col": [[0, 150, 255]]}}, "hold": 1}
+  ]
+}

@@ -1,0 +1,11 @@
+# Training the ARVEX persona model (#38): scripts/train_persona.py --run. Not needed to run ARVEX.
+# Needs an NVIDIA GPU; install into a separate venv: pip install --require-hashes -r requirements-train.lock
+# The floors leave out releases with known holes in checkpoint loading: torch before 2.6 (the torch.load
+# weights_only bypass) and older transformers.
+# The lock pins PyPI's files. PyPI's Windows torch is CPU-only, so for a GPU run use Linux or WSL (its torch has CUDA).
+torch>=2.6
+transformers>=4.53
+datasets>=3.0
+peft>=0.13
+trl>=0.12
+accelerate>=1.0

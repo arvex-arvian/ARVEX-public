@@ -1,0 +1,8 @@
+# Spike only. Not part of the main requirements or CI. Install in its own venv:
+#   python -m venv .venv-clone
+#   .venv-clone\Scripts\activate
+#   pip install -r prototypes/voice-clone/requirements.txt
+# Versions are NOT yet verified on Dilshan's PC: pin the exact working ones in FINDINGS.md after a run.
+# For an NVIDIA GPU, install torch from https://pytorch.org first.
+coqui-tts>=0.26
+f5-tts>=1.1

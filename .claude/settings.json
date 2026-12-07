@@ -1,0 +1,11 @@
+{
+  "includeCoAuthoredBy": false,
+  "attribution": { "commit": "", "pr": "" },
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PUT repos/arvex-arvian/*/pulls/*/merge*)",
+      "mcp__Gmail__label_thread",
+      "mcp__Gmail__unlabel_thread"
+    ]
+  }
+}

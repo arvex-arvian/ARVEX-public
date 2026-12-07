@@ -1,0 +1,1 @@
+| (every new script) | Comes with three openings, A, B and C, each a hook and a title, from the same call. A draft without all three after the fix pass isn't saved. Your phone gets one push, "Short ready: password managers. Pick A, B or C.", with a link to its preview page when `ARVEX_PHONE_HOST` is set. Nothing can be reviewed or uploaded until you pick one |

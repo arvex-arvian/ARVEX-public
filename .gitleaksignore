@@ -1,0 +1,31 @@
+# Gitleaks findings that are known fake test values, one fingerprint each (commit:file:rule:line).
+# 5f9d8021 (#1367): a made-up Bearer value in a live_lines masking test, not a secret.
+5f9d8021f12a98045db90f1fc316b78b584c1ccc:tests/test_live_lines.py:curl-auth-header:76
+
+# #2048: the 13 hits of the 26 Nov audit (dilshans-requests/security/2026-11-26-security-audit.md), each checked by hand:
+# dilshans-requests/earning/round-2/apify/README.md:25: a documentation placeholder in an earning kit README
+869f2a41a94b4a2a85b6bce86ed0b151efe5ae74:dilshans-requests/earning/round-2/apify/README.md:aws-access-token:25
+# tests/test_shop_apify.py:13: a fake key or test constant
+869f2a41a94b4a2a85b6bce86ed0b151efe5ae74:tests/test_shop_apify.py:generic-api-key:13
+# dilshans-requests/earning/round-2/ebook-docker-k8s/manuscript/04-docker-compose.md:110: an ebook curl example against localhost that sends no token
+426c751576bcf35dce7bb3a9a4c14f3dd9acafd2:dilshans-requests/earning/round-2/ebook-docker-k8s/manuscript/04-docker-compose.md:curl-auth-header:110
+# dilshans-requests/earning/round-2/ebook-docker-k8s/book.md:876: an ebook curl example against localhost that sends no token
+426c751576bcf35dce7bb3a9a4c14f3dd9acafd2:dilshans-requests/earning/round-2/ebook-docker-k8s/book.md:curl-auth-header:876
+# tests/test_shop_sales.py:159: a fake key or test constant
+967fcaaba4cda3a39a03ca2e37e9a2600f709597:tests/test_shop_sales.py:generic-api-key:159
+# tests/test_skill_shop_sales.py:350: a fake key or test constant
+967fcaaba4cda3a39a03ca2e37e9a2600f709597:tests/test_skill_shop_sales.py:generic-api-key:350
+# tests/test_skill_office_updates.py:387: a fake token in a test
+7ad08c0a6a3b2205be223d8d4c97dbb095ba00d1:tests/test_skill_office_updates.py:github-pat:387
+# tests/test_skill_claude_code_jobs.py:41: a fake key or test constant
+b3bf84ba0c54014c704393af99832795766fe567:tests/test_skill_claude_code_jobs.py:generic-api-key:41
+# tests/test_skill_claude_code_jobs.py:484: a fake key or test constant
+b3bf84ba0c54014c704393af99832795766fe567:tests/test_skill_claude_code_jobs.py:generic-api-key:484
+# tests/test_skill_claude_code_jobs.py:42: a fake key or test constant
+2d724ca089f5295521bfd500b30da0fbf4fce580:tests/test_skill_claude_code_jobs.py:generic-api-key:42
+# tests/test_skill_claude_code_jobs.py:269: a fake key or test constant
+2d724ca089f5295521bfd500b30da0fbf4fce580:tests/test_skill_claude_code_jobs.py:generic-api-key:269
+# tests/test_run_command_safety.py:56: a fake key or test constant
+24b5f1db767b918f9124aa5a5fde9134cf8fc908:tests/test_run_command_safety.py:generic-api-key:56
+# tests/test_shop_sales.py:14: a fake key or test constant
+1a2968b5acc13be62e2124bffba6b4ad37870c5a:tests/test_shop_sales.py:generic-api-key:14

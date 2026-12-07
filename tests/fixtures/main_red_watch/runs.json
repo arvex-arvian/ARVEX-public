@@ -1,0 +1,37 @@
+{
+ "_about": "Recorded shapes of gh run list / gh run view --json jobs / --log-failed for the main red watch (#2278), trimmed. The Security run is the 29 Nov push that went red on bandit B615.",
+ "security_red_main": {
+  "databaseId": 70411, "status": "completed", "conclusion": "failure", "event": "push", "headBranch": "main",
+  "createdAt": "2026-11-29T05:00:12Z", "url": "https://dilshan.example-tailnet.ts.net:8443/arvex/ARVEX/actions/runs/70411",
+  "jobs": [{"databaseId": 1, "name": "scan", "status": "completed", "conclusion": "failure",
+            "steps": [{"name": "Gitleaks (values redacted)", "conclusion": "success"},
+                      {"name": "Bandit", "conclusion": "failure"}]}]
+ },
+ "security_green_main": {
+  "databaseId": 71890, "status": "completed", "conclusion": "success", "event": "push", "headBranch": "main",
+  "createdAt": "2026-11-30T11:19:40Z", "url": "https://dilshan.example-tailnet.ts.net:8443/arvex/ARVEX/actions/runs/71890",
+  "jobs": [{"databaseId": 2, "name": "scan", "status": "completed", "conclusion": "success", "steps": []}]
+ },
+ "ci_red_main": {
+  "databaseId": 71002, "status": "completed", "conclusion": "failure", "event": "push", "headBranch": "main",
+  "createdAt": "2026-11-30T02:10:00Z", "url": "https://dilshan.example-tailnet.ts.net:8443/arvex/ARVEX/actions/runs/71002",
+  "jobs": [{"databaseId": 3, "name": "test (ubuntu-latest, 3.12, 1/2)", "status": "completed", "conclusion": "success"},
+           {"databaseId": 4, "name": "test (ubuntu-latest, 3.12, 2/2)", "status": "completed", "conclusion": "failure"},
+           {"databaseId": 5, "name": "test (ubuntu-latest, 3.10, 2/2)", "status": "completed", "conclusion": "failure"}]
+ },
+ "security_log_failed": [
+  "scan\tBandit\t2026-11-29T05:03:01.1000000Z Run bandit -q -r arvex scripts -ll --skip B310",
+  "scan\tBandit\t2026-11-29T05:03:09.2000000Z Run started:2026-11-29 05:03:09.200001",
+  "scan\tBandit\t2026-11-29T05:03:09.3000000Z \u001b[1mTest results:\u001b[0m",
+  "scan\tBandit\t2026-11-29T05:03:09.4000000Z >> Issue: [B615:huggingface_unsafe_download] Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+  "scan\tBandit\t2026-11-29T05:03:09.5000000Z    Severity: Medium   Confidence: High",
+  "scan\tBandit\t2026-11-29T05:03:09.6000000Z    CWE: CWE-494 (https://cwe.mitre.org/data/definitions/494.html)",
+  "scan\tBandit\t2026-11-29T05:03:09.7000000Z    Location: scripts/persona_train.py:41:12",
+  "scan\tBandit\t2026-11-29T05:03:10.0000000Z ##[error]Process completed with exit code 1."
+ ],
+ "ci_log_failed_gitea": [
+  "test (ubuntu-latest, 3.12, 2/2)\t2026-11-30T02:31:00.0000000Z ============ short test summary info ============",
+  "test (ubuntu-latest, 3.12, 2/2)\t2026-11-30T02:31:00.1000000Z FAILED tests/test_wled_lookup.py::test_a_slow_connect_still_ends_at_the_deadline - assert 2 == 1",
+  "test (ubuntu-latest, 3.12, 2/2)\t2026-11-30T02:31:00.2000000Z ##[error]Process completed with exit code 1."
+ ]
+}

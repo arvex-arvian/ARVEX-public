@@ -1,0 +1,1 @@
+| "how's the channel doing?", "YouTube stats" | ARVEX gives views and subscribers for the last 7 days and your progress to the Partner Program (1,000 subscribers, 10 million Shorts views in 90 days), with no call to Claude. Needs YouTube connected; otherwise it says so once |
